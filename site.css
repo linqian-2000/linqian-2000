@@ -1707,3 +1707,138 @@ footer small{font-size:inherit}
 .yearPairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin:7px 0}
 .yearPairs a{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px;background:#1e3942;padding:5px 3px;font-size:11px}
 .yearPairs a b{color:#f2d298;font-size:12px}
+
+body:not(.hasTray) .panelTabs .trayCount,body:not(.hasTray) .mapBox .placeSwitch [data-act="region:7"]{display:none}
+/* Phone atlas: continuous cartography under a floating toolbar and reading pane. */
+body.hasTray{
+ --roof:env(safe-area-inset-top,0px);
+ --gutter:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+ --head:44px;--bottom:0px;--rail:44px;
+ background:#092330;overscroll-behavior:none;height:100vh;height:100dvh;
+}
+body.hasTray #view,body.hasTray .atlasShell,body.hasTray .atlasLeft{
+ display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;overflow:hidden;margin:0;padding:0
+}
+body.hasTray #view{position:fixed;inset:0 0 auto;height:100vh;height:100dvh}
+body.hasTray .mapBox{position:absolute;inset:0;height:100%;width:100%;border:0;border-radius:0}
+.hasTray .wash{background:linear-gradient(180deg,#041923bb 0%,#051c2755 13%,transparent 26%,transparent 70%,#021b2759 86%,#09232e 100%)}
+body.hasTray header{
+ position:fixed;top:calc(var(--roof) + 8px);inset-inline:var(--gutter);height:var(--head);
+ border:1px solid #abc5c340;border-radius:13px;color:#ebede2;
+ background:linear-gradient(105deg,#112e39f5,#0c2430ed);box-shadow:0 3px 16px #01111c5e,inset 0 1px #ffffff08;
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);z-index:20
+}
+body.hasTray header .mast.wrap{display:flex;width:100%;height:100%;padding:0 5px 0 10px;gap:3px}
+body.hasTray .mast .brand{flex:none;gap:4px;margin-right:4px}
+body.hasTray .mast .brand b{font-size:16px;line-height:1.2;letter-spacing:0}
+body.hasTray .mast .brand svg{height:18px;width:18px}
+body.hasTray .mast #find{flex:1;order:1;max-width:none;min-width:0;height:32px;border-radius:8px;background:#031c2780;border:1px solid #aac5bd38}
+body.hasTray .mast #find button{width:26px;min-width:26px}
+body.hasTray #kw{padding-right:4px;font-size:16px}
+body.hasTray .mast #nav{display:flex;order:2;position:static;flex:none;margin:0;height:36px;padding:0;border:0;gap:0;background:none;box-shadow:none}
+body.hasTray .mast #nav a:first-child,body.hasTray #fleet,body.hasTray footer.wrap,body.hasTray .layerBar,body.hasTray .mast #tools a:last-child{display:none}
+body.hasTray .mast #nav a:last-child,body.hasTray .mast #tools .plain{display:flex;width:33px;height:36px;padding:0;min-width:0;gap:0;flex-direction:row;align-items:center;justify-content:center;font-size:0;color:#dceae4}
+body.hasTray .mast #nav a .icon,body.hasTray .mast #tools .plain .icon{display:block;width:19px;height:19px}
+body.hasTray .mast #tools{order:3;flex:none;gap:0}
+body.hasTray .mast #tools .plain span{display:none}
+body.hasTray header:has(#kw:focus) .mast .brand{display:none}
+body.hasTray .mast #quick{position:absolute;inset:calc(100% + 6px) 0 auto;width:auto;max-height:52dvh;overscroll-behavior:contain}
+body.hasTray .mast #find{position:static}
+body.hasTray .watch{top:calc(var(--roof) + var(--head) + 19px);left:calc(var(--gutter) + 3px);text-shadow:0 1px 3px #061b28,0 0 8px #041824}
+.hasTray .watch .bigDate strong{font-size:28px}
+.hasTray .watch .bigDate span{font-size:12px}
+.hasTray .watch .watchSub{font-size:11px;max-width:45vw;line-height:1.3}
+.hasTray .watch .yearRef{line-height:1.3;min-height:23px;color:#dfded2}
+body.hasTray .mapBox .placeSwitch{display:flex;top:calc(var(--roof) + var(--head) + 20px);right:var(--gutter);left:auto;bottom:auto;padding:2px;gap:0;border-radius:9px;width:min(60%,322px);max-width:none;background:#08212ce3;z-index:6}
+body.hasTray .mapBox .placeSwitch button{height:28px;flex:1;min-width:0;padding:0;font-size:11.5px;white-space:nowrap;border-radius:6px}
+body.hasTray .mapBox :is(.dock,.miniBox,.mapControls){bottom:calc(var(--folded) + var(--lift) + 12px);right:var(--gutter);z-index:5;border-radius:10px}
+body.hasTray .mapBox .miniBox{left:var(--gutter);right:auto}
+body.hasTray .mapBox .dock{gap:1px;padding:3px}
+body.hasTray .dock .layerChoice{height:32px;padding:0 8px;font-size:12px;border-radius:6px}
+body.hasTray .mapBox .mapControls{bottom:calc(var(--folded) + var(--lift) + 62px);display:grid;gap:0;background:#0b2631eb;border:1px solid #c0d1c453;box-shadow:0 2px 10px #041c2866;overflow:hidden}
+body.hasTray .mapControls button{width:36px;height:36px;min-width:36px;border:none;border-radius:0;margin:0;box-shadow:none;background:none}
+body.hasTray .mapControls button:nth-child(3){border-bottom:1px solid #ccddd633}
+body.hasTray .mapControls button:nth-child(-n+2){display:none}
+.hasTray #pins button{touch-action:none}
+.hasTray .atlasShell.settling .mapBox :is(.dock,.miniBox,.mapControls){transition:bottom .24s cubic-bezier(.24,.74,.21,1)}
+.hasTray .atlasShell[data-snap=full]:not(.sliding) .mapBox :is(.dock,.miniBox,.mapControls){visibility:hidden}
+body.hasTray .inspector{
+ position:absolute;left:0;right:0;top:var(--tray-full,56px);bottom:0;z-index:10;
+ max-height:none;width:100%;display:grid;grid-template-rows:32px var(--rail) 39px minmax(0,1fr);
+ padding:0 env(safe-area-inset-right,0px) var(--safe) env(safe-area-inset-left,0px);
+ background:linear-gradient(155deg,#173742 0,#102c38 160px,#0d2430 85%);overflow:hidden;
+ border:0;border-top:1px solid #c7d5c95e;box-shadow:0 -5px 25px #020f1d61,inset 0 1px 0 #fdf1d807;
+ border-radius:19px 19px 0 0;will-change:transform;overscroll-behavior:none;isolation:isolate
+}
+.hasTray .settling>.inspector{transition:transform .245s cubic-bezier(.23,.77,.24,1)}
+.hasTray .sheetGrip{display:grid;grid-template-columns:1fr minmax(80px,1.1fr) 1fr;align-items:stretch;gap:0;padding:0 14px}
+.hasTray :is(.sheetGrip,.panelTabs),.hasTray :is(.sheetGrip,.panelTabs) *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hasTray .sheetGrip button{display:flex;align-items:center;gap:5px;padding:0;color:#c0d6d3;font-size:12px;line-height:1}
+.hasTray .sheetGrip .icon{width:14px;height:14px}
+.hasTray .trayYear{justify-content:flex-start}
+.hasTray .trayExtent{justify-content:flex-end}
+.hasTray .trayExtent[aria-expanded=false] svg{transform:rotate(180deg)}
+.hasTray .sheetGrip .grip{justify-content:center;cursor:grab}
+.hasTray .grip i{height:4px;width:41px;border-radius:4px;background:#a1b6b6}
+.hasTray .sliding .grip{cursor:grabbing}
+.hasTray .sliding .grip i{background:#f1ce8a}
+.hasTray .inspector .rail{height:var(--rail);width:100%;padding-inline:10px;gap:5px;border:0;border-bottom:1px solid #d5e4de1a;background:none}
+.hasTray .inspector .unitSwitch a{height:29px}
+.hasTray .inspector .panelTabs{display:grid;grid-template-columns:1fr 1fr 1fr 1fr .71fr;align-items:stretch;background:#0a232d9c}
+.hasTray .inspector .panelTabs button{font-size:13px;font-weight:500;gap:3px;padding:0;min-width:0}
+.hasTray .inspector .panelTabs small{display:inline;font-size:11px;font-variant-numeric:tabular-nums;color:#9fb8bd}
+.hasTray .inspector .panelTabs .isOn small{color:#edc88e}
+.hasTray .inspector #panelBody{--pxl:13px;max-height:var(--reading-h);overscroll-behavior-y:contain;touch-action:pan-y pan-x;scroll-padding-bottom:15px}
+.hasTray .atlasShell.sliding #panelBody{max-height:none}
+.hasTray .inspector #chapter{padding-top:6px}
+.hasTray #panelBody #powerList .powerRow{min-height:38px}
+.hasTray .trayCredit{display:block;text-align:center;padding:8px 0 14px;color:#96b0b4;font:10px system-ui}
+.hasTray .inspector .centuryPicker summary{min-height:37px}
+.hasTray .inspector #inset .insetBar .ico{min-width:34px;min-height:32px}
+.hasTray #toast{bottom:calc(var(--safe) + 130px)}
+@media(max-width:365px){
+ body.hasTray .mast .brand svg{display:none}
+ body.hasTray .mast .brand b{font-size:15px}
+ body.hasTray .mapBox .placeSwitch button{font-size:10.5px}
+ body.hasTray .mapBox .placeSwitch{width:59%}
+ .hasTray .inspector .panelTabs button{font-size:12px}
+ .hasTray .inspector .panelTabs small{font-size:10px}
+ .hasTray .inspector .rail{gap:2px;padding-inline:5px}
+ body.hasTray .dock .layerChoice{padding:0 5px}
+}
+@media(max-height:650px){
+ .hasTray .atlasShell[data-snap=half] .mapControls{visibility:hidden}
+}
+@media(max-height:560px) and (orientation:landscape){
+ body.hasTray{--head:36px;--rail:37px}
+ body.hasTray header{top:calc(var(--roof) + 4px)}
+ body.hasTray .mast #find{height:28px}
+ body.hasTray .inspector{grid-template-rows:27px var(--rail) 32px minmax(0,1fr)}
+ .hasTray .atlasShell[data-snap=half] .mapBox :is(.dock,.miniBox,.mapControls,.placeSwitch){visibility:hidden}
+ body.hasTray .mapBox .mapControls{display:flex;bottom:calc(var(--folded) + var(--lift) + 9px);right:calc(var(--gutter) + 205px)}
+ body.hasTray .watch,body.hasTray .mapBox .placeSwitch{top:calc(var(--roof) + 48px)}
+ body.hasTray .inspector .rail{padding-inline:14px}
+}
+@media(prefers-reduced-motion:reduce){
+ body.hasTray .settling>.inspector,body.hasTray .atlasShell.settling .mapBox :is(.dock,.miniBox,.mapControls){transition:none}
+}
+
+
+body.hasTray .mapBox .placeSwitch button[data-act="region:7"]{flex:1.35;order:-1}
+body.hasTray .mapBox .placeSwitch button[aria-pressed="true"]{color:#152e34;background:#f3d49c;font-weight:650;box-shadow:inset 0 0 0 1px #fbe1a9}
+@media(orientation:portrait){
+ body.hasTray .mapBox .placeSwitch{width:auto;left:var(--gutter);right:var(--gutter);top:calc(var(--roof) + var(--head) + 55px)}
+ body.hasTray .watch{display:flex;align-items:center;justify-content:space-between;gap:6px;right:var(--gutter);top:calc(var(--roof) + var(--head) + 15px);min-height:34px}
+ body.hasTray .watch .watchSub{max-width:none;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;margin:2px 0 0}
+ body.hasTray .watch .yearRef{margin-top:2px;flex:none;font-size:11px}
+ body.hasTray .mapBox .placeSwitch button{font-size:12px}
+}
+@media(orientation:portrait) and (max-width:360px){
+ body.hasTray .watch .bigDate strong{font-size:22px}
+ body.hasTray .watch .bigDate span{font-size:11px}
+ body.hasTray .watch .yearRef{font-size:10px}
+ body.hasTray .mapBox .placeSwitch button{font-size:11px}
+}
+@media(orientation:landscape){
+ body.hasTray .mapBox .placeSwitch button[data-act="region:7"]{display:none}
+}

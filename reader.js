@@ -619,7 +619,7 @@ function atlasPart(s,mode,facet=''){
 function atlasPanel(s){
  const labels=[['powers','政体',''],['events','事件',s.ev.length],['people','人物',s.ps.length],['orgs','组织',s.os.length],['start','沿革','']]
  return `<aside class="inspector" aria-label="年代资料">
- <div class="panelTabs">${labels.map(([k,t,v])=>btn('switch:'+k,t+(v!==''?'<small>'+v+'</small>':''),k==='powers'?'isOn':'')).join('')}</div>
+ <div class="panelTabs">${labels.map(([k,t,v])=>btn('switch:'+k,t+(k==='powers'?'<small class="trayCount">…</small>':v!==''?'<small>'+v+'</small>':''),k==='powers'?'isOn':'')).join('')}</div>
  <div id="panelBody">
  <div id="inset" hidden></div><div id="chapter"><div class="loadingP">正在读取疆域资料…</div></div>
  <div class="atlasEnd">${bookmark(s.tk,true)+btn('share',icon('share')+'分享','plain')+(!s.c&&s.ev.length?btn('poster',icon('save')+'存图','plain'):'')+a('about','来源说明','link')}</div>
@@ -627,7 +627,7 @@ function atlasPanel(s){
 }
 function timeView(t,n,political=false){
  const s=stageOf(t,n)
- const quickArea=['世界','东亚','南亚','西亚','欧洲','非洲','美洲'].map((t,i)=>btn('region:'+i,t,!i?'on':'')).join('')
+ const quickArea=['世界','东亚','南亚','西亚','欧洲','非洲','美洲','欧亚非'].map((t,i)=>btn('region:'+i,t)).join('')
  return `<div class="atlasShell"><div class="atlasLeft">
  <div class="mapBox">
  <canvas id="map" tabindex="0" aria-label="交互式世界地图，方向键移动，加减键缩放，空格回到世界全图"></canvas>
@@ -864,7 +864,7 @@ function about(){
  return `<div class="reading">${backLink('c/-1','首页')}<h1>关于全时空世界地图</h1>
  ${article('公元前 1 世纪 · 汉与罗马','<div class="chips">'+a('c/-1','整个世纪','chip')+a('y/-44/realm/1170','前44 · 罗马共和国','chip')+a('y/-60/realm/482','前60 · 西汉','chip')+a('y/-31/realm/1057','前31 · 埃及','chip')+'</div><p>本世纪覆盖前100年到前1年，资料以汉朝和罗马为多。缺少单年证据的地区单列背景，约年条目不作为确切纪年。可搜“河平三年”或“前26”。点年份查当年，切世纪看百年名录。世纪视图的疆域只代表顶部显示的参考年份。国家、政治联盟、城邦群及考古文化分开标识。</p><p>“本世纪收录”表示可查时段。人物按生卒、在位或有据的活动期收录。地点可为所涉事件、都城或代表性区域，不能推出逐年行踪。图源沿用时遇到有据的政权更替，会单独切换或停止绘制。没有可靠轮廓时仅标点。</p><p>罗马内战期间将各派范围合并展示，前30年埃及标作易手当年的托勒密范围。前29年至前28年并入罗马。前27年切换到帝国条目。地名与人名的外文索引用 Wikidata 辅助消歧，史实依据列在各条末尾。</p>')}
  ${article('公元前 4 世纪 · 战国与地中海','<div class="chips">'+a('c/-4','整个世纪','chip')+a('y/-356/realm/1071','前356 · 秦国','chip')+a('y/-338/events','前338 · 各地纪事','chip')+'</div><p>前400年至前301年。打开年份页即可对读周王室和战国七国的纪年。专题按时间列出变法、合纵连横和马其顿东征。继业者管区使用原图所标的控制分区，不代表这些地区当时都是独立国家。</p><p>两个世纪均把分期材料与单年纪事分开。实物图来自克利夫兰艺术博物馆开放馆藏，点图查看断代和出处。分期材料的上下限往往是本站检索区间，并非起止日期。</p>')}
- ${article('公元前 3400 年至前 1 年','<p>点击左上角年份可切换年份或世纪。搜索“221”或“前221”都能到达公元前 221 年。还可搜索“前3世纪”“孔子”“西汉”或“前221 秦朝”。</p><p>点击地图色块、标签或政体列表可在原处阅读资料。手机在下方资料区上下滑动，地图可双指缩放。收藏仅保存在当前浏览器。</p>')}
+ ${article('公元前 3400 年至前 1 年','<p>点击左上角年份可切换年份或世纪。搜索“221”或“前221”都能到达公元前 221 年。还可搜索“前3世纪”“孔子”“西汉”或“前221 秦朝”。</p><p>点击地图色块、标签或政体列表可在原处阅读资料。手机竖屏从欧亚非开始，点“世界”查看全球。点地图上的政体可看半屏详情，上拉底栏查看完整资料，下滑收起。地图支持双指缩放。收藏仅保存在当前浏览器。</p>')}
  ${article('怎样理解年代','<p>本卷共有 34 个世纪。公元前 3 世纪为前 300 年至前 201 年。世纪视图按代表年份绘图，各栏统计整个世纪内的收录。约年记录和考古分期不能当作确切的单年事件。延续到卷外的人物与政体只列卷内经历。</p><p>本卷收录 '+chron.length+' 条事件、'+materials.length+' 条分期材料、'+people.length+' 位人物、'+orgs.length+' 个组织或政体，另有 '+DB.readings.length+' 条早期史料。没有记录的地方仍待补充。同一时代或同地出现不表示直接参与。</p>')}
  ${article('地图与史料','<p>历史疆域取自 Aligned Cliopatria v1.2，使用 '+atlasYears.length+' 张公元前分期图。参考图可供连续年份使用，图示面积为近似值。菱形只标代表地点，留白表示本图未绘制。人口仅在有相应证据时列出。底图用现代地形、海岸和水系作地理参照。</p><div class="external">'+url('https://www.naturalearthdata.com/','Natural Earth · 地形与水系')+url(chartRef,'UC Merced · Aligned Cliopatria v1.2')+url(chartBy,'Bennett 等 · 数据和方法')+url('https://creativecommons.org/licenses/by/4.0/','疆域数据 · CC BY 4.0')+url('./LICENSES/OFL.txt','题字 Ma Shan Zheng · SIL OFL 1.1')+'</div>')}
  </div>`
@@ -885,7 +885,7 @@ function historyRows(q,l){
  return bio
 }
 function entity(q){
- const p=q.k==='p',l=listed(q).filter(e=>!e.through),ctxt=chron.filter(e=>overlap(q,e.y,q.end||lastYear)&&!l.includes(e)), org=p?orgs.filter(o=>o.who.includes(q.t)):(q.also||[]).map(t=>bucket.o[t.split('/')[1]]), related=p?[]:namesIn(q)
+ const p=q.k==='p',l=listed(q).filter(e=>!e.through),ctxt=chron.filter(e=>overlap(q,e.y,e.y)&&!l.includes(e)), org=p?orgs.filter(o=>o.who.includes(q.t)):(q.also||[]).map(t=>bucket.o[t.split('/')[1]]), related=p?[]:namesIn(q)
  const bio=historyRows(q,l)
  const [,,k,v]=indexKey.split('/'),scope=scopeFor(k,v),s=scope.tk&&overlap(q,scope.l,scope.h)?stageOf(k,+v):null
  const currentSpot=s&&scopeSpot(q,s),spot=currentSpot||q.spot,tk=currentSpot?s.tk:spot?'c/'+centuries(spot.from):''
@@ -1035,6 +1035,169 @@ function drawWater(c,tiles,sc,sy){
 }
 
 
+// Keep the canvas independent of the reading surface, including during a drag.
+function readingTray(s,initial,onChange){
+ const root=$('.atlasShell'),side=$('.inspector'),rail=$('.rail'),body=$('#panelBody'),tabs=$('.panelTabs'),left=$('.atlasLeft')
+ const narrow=matchMedia('(max-width:840px), (max-height:560px) and (max-width:1024px) and (orientation:landscape)')
+ const ctl=new AbortController()
+ const listen=(el,type,fn,opts={})=>el.addEventListener(type,fn,{...opts,signal:ctl.signal})
+ const bar=D.createElement('div')
+ bar.className='sheetGrip'
+ const years=s.c&&!s.mill&&studyYear(s.l)
+ bar.innerHTML='<button type="button" class="trayYear">'+icon('calendar')+(years?'逐年查阅':'选择年代')+'</button>'+
+  '<button type="button" class="grip" aria-controls="panelBody"><i></i></button>'+
+  '<button type="button" class="trayExtent" aria-controls="panelBody"><span></span>'+icon('down')+'</button>'
+ const grip=bar.querySelector('.grip'),extent=bar.querySelector('.trayExtent')
+ const credit=D.createElement('small')
+ credit.className='trayCredit';credit.lang='en';credit.textContent=$('footer small').textContent
+ const levels=['peek','half','full']
+ let enabled=false,level=initial??0,tops=[],drag=null,blockClick=0,yearRequest=false,timer=0
+ const clip=(v,a,b)=>Math.min(b,Math.max(a,v))
+ function display(y){
+  // One transform per frame. Don't resize the map, reload tiles or lay out long lists.
+  side.style.transform='translate3d(0,'+Math.round(y-tops[2])+'px,0)'
+ }
+ function snap(value,animate=true){
+  if(!enabled)return
+  drag=null;level=clip(value,0,2)
+  const y=tops[level]
+  root.dataset.snap=levels[level]
+  root.classList.remove('sliding')
+  root.classList.toggle('settling',animate&&!D.hidden)
+  clearTimeout(timer)
+  if(animate)timer=setTimeout(()=>root.classList.remove('settling'),310)
+  root.style.setProperty('--lift',Math.round(tops[0]-y)+'px')
+  root.style.setProperty('--reading-h',Math.max(0,Math.round(tops[0]-y))+'px')
+  display(y)
+  body.inert=level===0
+  left.inert=level===2
+  grip.setAttribute('aria-expanded',String(level!==0))
+  grip.setAttribute('aria-label',level===2?'下拉至半屏':level===1?'上拉查看完整资料':'上拉查看资料')
+  extent.setAttribute('aria-expanded',String(level===2))
+  extent.querySelector('span').textContent=level===2?'收起':'展开'
+  onChange()
+ }
+ function layout(){
+  const next=narrow.matches
+  if(enabled!==next){
+   enabled=next
+   D.body.classList.toggle('hasTray',enabled)
+   if(enabled){
+    side.prepend(bar,rail);body.append(credit)
+    $('#nav a:last-child').setAttribute('aria-label','人物与组织')
+   }else{
+    left.append(rail);bar.remove();credit.remove()
+    side.style.removeProperty('transform')
+    body.inert=false;left.inert=false
+    root.classList.remove('sliding','settling');delete root.dataset.snap
+    drag=null;onChange()
+   }
+  }
+  if(!enabled)return
+  const full=Math.round($('header').getBoundingClientRect().bottom+6)
+  const folded=bar.offsetHeight+rail.offsetHeight+tabs.offsetHeight+parseFloat(getComputedStyle(side).paddingBottom)+1
+  const bottom=root.clientHeight-folded
+  tops=[bottom,Math.round(clip(root.clientHeight*.52,full+44,bottom-44)),full]
+  root.style.setProperty('--tray-full',full+'px')
+  root.style.setProperty('--folded',folded+'px')
+  snap(level,false)
+ }
+ function start(x,y,type,id){
+  if(!enabled||drag)return
+  blockClick=0
+  drag={x,y,type,id,lastY:y,time:performance.now(),speed:0,from:side.getBoundingClientRect().top,active:false}
+ }
+ function move(x,y,event){
+  if(!drag)return
+  const dx=x-drag.x,dy=y-drag.y
+  if(!drag.active){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<6)return
+   if(Math.abs(dx)>Math.abs(dy)||drag.type==='body'&&((dy<0&&level===2)||(dy>0&&body.scrollTop>1))){drag=null;return}
+   if(event.type==='touchmove'&&!event.cancelable){drag=null;return}
+   drag.active=true
+   root.classList.remove('settling');root.classList.add('sliding')
+   if(drag.id!=null&&event.isTrusted)side.setPointerCapture(drag.id)
+  }
+  if(event.cancelable)event.preventDefault()
+  const now=performance.now()
+  if(now>drag.time){
+   drag.speed=(y-drag.lastY)/Math.max(now-drag.time,8)
+   drag.time=now
+  }
+  drag.lastY=y
+  display(clip(drag.from+dy,tops[2],tops[0]))
+ }
+ function release(cancel=false){
+  const g=drag;drag=null
+  if(!g?.active)return
+  blockClick=performance.now()+340
+  const dy=g.lastY-g.y,velocity=performance.now()-g.time<95?g.speed:0
+  const dest=g.from+dy+clip(velocity*110,-145,145)
+  let pick=tops.reduce((best,v,j)=>Math.abs(v-dest)<Math.abs(tops[best]-dest)?j:best,level)
+  if(pick===level&&(Math.abs(dy)>55||Math.abs(velocity)>.38&&Math.abs(dy)>14))pick=level-Math.sign(dy)
+  snap(cancel?level:pick)
+ }
+ listen(side,'pointerdown',e=>{
+  if(!enabled||e.button!==0||!e.isPrimary&&e.isTrusted)return
+  blockClick=0
+  if(e.target.closest('.sheetGrip,.panelTabs'))start(e.clientX,e.clientY,'handle',e.pointerId)
+ })
+ listen(side,'pointermove',e=>{if(e.pointerId===drag?.id)move(e.clientX,e.clientY,e)})
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(side,name,e=>{
+  if(e.pointerId===drag?.id)release(name!=='pointerup')
+ })
+ // At the top of the reading pane a downward swipe moves the sheet. Otherwise
+ // leave document scrolling, horizontal galleries and the time ruler native.
+ listen(side,'touchstart',e=>{
+  if(e.touches.length!==1){release(true);return}
+  if(!e.target.closest('#panelBody,.rail')||e.target.closest('input,select,textarea'))return
+  const p=e.touches[0];start(p.clientX,p.clientY,e.target.closest('.rail')?'rail':'body',null)
+ },{passive:true})
+ listen(side,'touchmove',e=>{
+  if(drag?.id!==null||e.touches.length!==1)return
+  const p=e.touches[0];move(p.clientX,p.clientY,e)
+ },{passive:false})
+ for(const name of ['touchend','touchcancel'])listen(side,name,()=>{if(drag?.id===null)release(name==='touchcancel')})
+ listen(side,'click',e=>{
+  if(enabled&&e.detail&&performance.now()<blockClick){e.preventDefault();e.stopImmediatePropagation()}
+ },{capture:true})
+ listen(grip,'click',()=>snap(level===2?1:level+1))
+ listen(extent,'click',()=>snap(level===2?0:2))
+ listen(bar,'keydown',e=>{
+  const val={ArrowUp:level+1,ArrowDown:level-1,Home:2,End:0}[e.key]
+  if(val!=null){e.preventDefault();snap(val)}
+ })
+ function showYears(){
+  const picker=body.querySelector('.centuryPicker')
+  if(!yearRequest||!picker)return
+  yearRequest=false;picker.open=true
+  body.scrollTop=0
+  const box=picker.getBoundingClientRect(),parent=body.getBoundingClientRect()
+  if(box.bottom>parent.bottom)body.scrollTop=Math.max(0,Math.min(box.top-parent.top-6,box.bottom-parent.bottom+12))
+ }
+ listen(bar.querySelector('.trayYear'),'click',()=>{
+  if(!years){$('[data-act="jump"]').click();return}
+  yearRequest=true
+  tabs.querySelector('[data-act="switch:powers"]').click()
+  snap(2);showYears()
+ })
+ listen(body,'click',e=>{
+  if(enabled&&e.target.closest('.centuryPicker summary')&&!e.target.closest('details').open)snap(2)
+ })
+ listen(window,'resize',layout);listen(narrow,'change',layout)
+ layout()
+ return {
+  get active(){return enabled},
+  get level(){return enabled?level:undefined},
+  get bottom(){return enabled?tops[Math.min(level,1)]:root.clientHeight},
+  get top(){return enabled?tops[2]:0},
+  fold:()=>snap(0),peek:()=>snap(1),browse:()=>{if(level===0)snap(1)},
+  ready:showYears,
+  destroy(){clearTimeout(timer);ctl.abort();D.body.classList.remove('hasTray')}
+ }
+}
+
+
 let reliefCache,terrainCache
 const shadeColors=['#edac55','#42c0a6','#ee8467','#92acec','#b5d879','#e09966','#e5db7c']
 const projections=[[0,7,345],[112,34,76],[81,19,83],[46,32,72],[14,48,78],[18,4,98],[-92,12,125]]
@@ -1169,7 +1332,24 @@ function mountMap(s,political,initial,restored,previous){
  const waiting=$('.mapWait')
  let w=0,h=0,dpr=1,cx=0,cy=7,sc=1,sy=1,base=1,ratio=1,fr=0,dragged=false,zone=restored?.zone??previous?.zone??0
  let alive=true,expanded=!!(restored?.expanded??previous?.expanded),labels=restored?.labels??previous?.labels??true
- const X=x=>w/2+(x-cx)*sc,Z=y=>h/2+(cy-y)*sy
+ let tray=null,axis=0,shiftFrame=0
+ const X=x=>w/2+(x-cx)*sc,Z=y=>axis+(cy-y)*sy
+ const visibleHeight=()=>tray?.active?Math.max(90,tray.bottom-tray.top-50):h
+ function adjustAxis(animate=true){
+  if(!alive||!h)return
+  if(tray?.active&&expanded)setExpand(false)
+  const target=tray?.active?(tray.bottom+tray.top+8)/2:h/2
+  const from=axis,now=performance.now()
+  cancelAnimationFrame(shiftFrame)
+  if(!animate||D.hidden||!axis||Math.abs(target-from)<1||matchMedia('(prefers-reduced-motion:reduce)').matches){axis=target;return}
+  function tick(time){
+   if(!alive)return
+   const u=clamp((time-now)/250,0,1)
+   axis=from+(target-from)*(1-(1-u)**3);draw()
+   if(u<1)shiftFrame=requestAnimationFrame(tick)
+  }
+  shiftFrame=requestAnimationFrame(tick)
+ }
  const current=()=>get(selection)||(roster()?null:active)
  const name=q=>q.c||q.t
  const extra=placeItems.slice(0,locations.length).filter(q=>overlap(q,s.l,s.h))
@@ -1190,6 +1370,8 @@ function syncControls(){
  const b=mini.nextElementSibling
  b.title=collapsed?'展开小地图':'收起小地图';b.setAttribute('aria-label',b.title);b.innerHTML=icon(collapsed?'map':'collapse')
  fleet.innerHTML=viewStats(s,ready?powers.length:'…')
+ const count=$('.panelTabs [data-act="switch:powers"] small')
+ if(count)count.textContent=ready?powers.length:'…'
  for(const b of $$('#fleet button'))b.classList.toggle('statOn',b.dataset.act==='switch:'+part)
 }
 function powersHTML(){
@@ -1215,10 +1397,11 @@ function loadPanel(){
   syncControls()
   if(part==='powers')$('#chapter').innerHTML=powersHTML()
   if(roster())refreshRoster()
-  if(restored?.power!=null){selectPower(restored.power,restored.x==null);if(restored.hidden)detail.hidden=true}
+  if(restored?.power!=null){selectPower(restored.power,restored.x==null,restored.sheet!=null);if(restored.hidden)detail.hidden=true}
   if(restored?.sel&&located.has(restored.sel)&&detail.hidden&&!restored.hidden)rosterClick(restored.sel,restored.x==null)
   if(restored?.openSections&&power)detail.querySelectorAll('details').forEach((el,i)=>el.open=!!restored.openSections[i])
   if(restored?.scroll)panel.scrollTop=restored.scroll
+  tray.ready()
   draw()
  }).catch(e=>{
   if(!alive)return
@@ -1239,7 +1422,7 @@ function refreshRoster(){
 }
 function hitRealm(x,y){
  if(!layers.powers)return null
- const xx=cx+(x-w/2)/sc,zz=-(cy+(h/2-y)/sy)
+ const xx=cx+(x-w/2)/sc,zz=-(cy+(axis-y)/sy)
  ctx.save();ctx.resetTransform()
  let r=null
  for(let j=powers.length-1;j>=0;j--){
@@ -1251,13 +1434,13 @@ function hitRealm(x,y){
 function focusOn(r,instant=false){
  dragged=false;highlightZone(-1)
  const span=Math.max(16,r.x1-r.x0),height=Math.max(13,r.z1-r.z0)
- fly(r.x,r.z,Math.max(base*1.22,Math.min(w*.62/span,h*.54/height)),instant)
+ fly(r.x,r.z,Math.max(base*1.22,Math.min(w*.62/span,visibleHeight()*.54/height)),instant)
 }
 function clearPower(){
  power=null;hoverInfo(null,0,0)
  $$('.powerRow.picked').forEach(b=>b.classList.remove('picked'))
 }
-function selectPower(id,move=true){
+function selectPower(id,move=true,restoring=false){
  const r=powers.find(row=>row.id===+id)||powers.find(row=>row.profile?.geoId===+id)
  if(!r)return
  id=r.id
@@ -1281,6 +1464,7 @@ function selectPower(id,move=true){
   detail.parentElement.parentElement.classList.toggle('toNorth',row>h*.54)
  }
  if(expanded&&move)setExpand(false)
+ if(!restoring)tray.peek()
  if(move)focusOn(r)
  else{cancelAnimationFrame(fr);dragged=true}
  draw()
@@ -1291,7 +1475,7 @@ function renderMini(texture){
  c.fillStyle='#082331';c.fillRect(0,0,360,180)
  if(texture.naturalWidth)c.drawImage(texture,0,0,360,180)
  c.fillStyle='#02172872';c.fillRect(0,0,360,180)
- const a=w/sc,b=h/sy,x=180+cx-a/2,y=90-cy-b/2
+ const a=w/sc,b=visibleHeight()/sy,x=180+cx-a/2,y=90-cy-b/2
  c.save();c.beginPath();c.rect(x,y,a,b);c.clip()
  if(texture.naturalWidth)c.drawImage(texture,0,0,360,180)
  c.restore()
@@ -1349,7 +1533,7 @@ function sizeCanvas(can,cr){const b=can.getBoundingClientRect();let W=Math.round
 function restrict(){
  sc=clamp(sc,base,Math.max(55,w/9))
  sy=sc*(1+(ratio-1)*Math.min(1,base/sc))
- const a=Math.max(0,180-w/(2*sc)),b=Math.max(0,90-h/(2*sy))
+ const a=Math.max(0,180-w/(2*sc)),b=Math.max(0,90-(tray?.active?Math.min(visibleHeight(),w*.87):h)/(2*sy))
  cx=clamp(cx,-a,a);cy=clamp(cy,-b,b)
 }
 function resize(){
@@ -1358,6 +1542,8 @@ function resize(){
  dpr=Math.min(devicePixelRatio||1,2.5)
  ;[w,h]=sizeCanvas(MapC,ctx)
  if(!w||!h)return
+ adjustAxis(false)
+ if(zone===7)highlightZone(zone)
  base=Math.min(w/345,Math.max(w/370,(h-35)/155))
  ratio=clamp((h-(w<600?75:49))/(base*154),.96,1.38)
  if(!dragged)frameCurrent(true)
@@ -1378,24 +1564,32 @@ function fly(x,y,z,instant=false){
 function frameCurrent(instant=false){
  let q=current()
  if(power){focusOn(power,instant);return}
- if(selection&&q){fly(q.x,q.z,Math.min(w/58,h/63),instant);return}
+ if(selection&&q){fly(q.x,q.z,Math.min(w/58,visibleHeight()/63),instant);return}
+ if(zone===7&&tray.active&&innerHeight>innerWidth){
+  // Start with the Mediterranean and East Asia in frame. World remains one tap away.
+  fly(61,24,w/160,instant);return
+ }
  const [x,y,width]=projections[zone]||projections[0]
- fly(x,y,zone===0?base:Math.max(base*1.2,Math.min(w/width,(h-40)/(width*.66))),instant)
+ fly(x,y,zone===0||zone===7?base:Math.max(base*1.2,Math.min(w/width,(visibleHeight()-40)/(width*.66))),instant)
 }
 function highlightZone(z){
  zone=z
- for(let [i,b]of $$('.placeSwitch button').entries())b.classList.toggle('on',i===zone)
+ for(const b of $$('.placeSwitch button')){
+  const current=+b.dataset.act.split(':')[1]===(zone===7&&innerHeight<=innerWidth?0:zone)
+  b.classList.toggle('on',current);b.setAttribute('aria-pressed',String(current))
+ }
 }
 function world(){chooseRegion(0)}
+function overviewZone(){chooseRegion(tray.active&&innerHeight>innerWidth?7:0)}
 function chooseRegion(z){
  clearPower();menu.hidden=true;selection='';detail.hidden=true;dragged=false;highlightZone(z);frameCurrent()
  $$('.regionRow,.chartRow').forEach(el=>el.classList.remove('hot'))
 }
-function zoomAt(n,x=w/2,y=h/2){
+function zoomAt(n,x=w/2,y=axis){
  hoverInfo(null,0,0)
  cancelAnimationFrame(fr)
- const a=cx+(x-w/2)/sc,b=cy-(y-h/2)/sy
- dragged=true;sc*=n;restrict();cx=a-(x-w/2)/sc;cy=b+(y-h/2)/sy;draw()
+ const a=cx+(x-w/2)/sc,b=cy-(y-axis)/sy
+ dragged=true;sc*=n;restrict();cx=a-(x-w/2)/sc;cy=b+(y-axis)/sy;draw()
 }
 function compass(c,x,y,rad){
  c.save();c.translate(x,y);c.scale(rad/30,rad/30)
@@ -1468,13 +1662,17 @@ function draw(){
  const block=(x,y,a,b)=>blocks.push([x,y,a,b])
  const fits=(x,y,a,b,skip=false)=>x-a>3&&x+a<w-3&&y-b>3&&y+b<h-4&&!blocks.some(([u,v,l,t])=>Math.abs(x-u)<a+l+3&&Math.abs(y-v)<b+t+3)&&(skip||!reserved.some(([u,v])=>Math.abs(x-u)<a+8&&Math.abs(y-v)<b+8))
  const bb=box.getBoundingClientRect()
+ if(tray.active){
+  block(w/2,tray.top/2,w/2,tray.top/2)
+  block(w/2,(tray.bottom+h)/2,w/2,(h-tray.bottom)/2)
+ }
  for(const el of $$('.mapBox .watch,.mapBox .layerBar,.mapControls,.placeSwitch,.dock,.miniBox,#fleet')){
   const r=el.getBoundingClientRect()
   if(r.width&&r.height)block(r.left-bb.left+r.width/2,r.top-bb.top+r.height/2,r.width/2+2,r.height/2+2)
  }
  const aggregate=false
  clusters.clear()
- const visible=(x,y)=>x>=2&&x<w-2&&y>=3&&y<h-3
+ const visible=(x,y)=>x>=2&&x<w-2&&y>=(tray.active?tray.top+2:3)&&y<(tray.active?tray.bottom-2:h-3)
  const lineTo=(x,y,tx,ty,color)=>{
   c.save();c.strokeStyle=color;c.lineWidth=.86;c.beginPath();c.moveTo(x,y);c.lineTo(tx,ty);c.stroke();c.restore()
  }
@@ -1518,9 +1716,10 @@ function draw(){
   const dotOnly=!r.path
   const key='power:'+r.id
   const title=esc(r.name),col=r.col
+  if(tray.active&&sc/base<2.65&&drawn>=(tray.level===1?7:11))continue
   if(sc/base<1.8&&drawn>=(small?6:mid?13:Math.min(22,Math.floor(w/64))))continue
   const main=drawn<(small?3:mid?7:10)||sc/base>3.2
-  const fs=small?11:main?12:11
+  const fs=small?(tray.active&&main?12:11):main?12:11
   const tag=popMode?(r.pop?popText(r.pop)+'人 · '+fy(r.pop.year):'人口未录'):r.area?(areaNum(r.area)+' km²'):(r.place?.[0]||'中心点')
   const closeLabel=!small&&sc>=9&&main&&!!r.area
   const caption=!popMode&&!closeLabel&&main&&r.place&&r.area&&!mid?r.place[0]+' · '+tag:tag
@@ -1640,9 +1839,28 @@ MapC.onpointerup=MapC.onpointercancel=MapC.onlostpointercapture=e=>{
  if(e.type==='pointerup'&&tap&&pointers.size===1&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])<6){
   const br=MapC.getBoundingClientRect(),r=hitRealm(e.clientX-br.left,e.clientY-br.top)
   if(r)selectPower(r.id,false)
+  else if(tray.active&&tray.level)tray.fold()
  }
  tap=null;pointers.delete(e.pointerId);prevDist=0
 }
+// Forward drags starting on a label without turning a tap into a map drag.
+let tagged=null
+pins.addEventListener('pointerdown',e=>{
+ if(!tray.active||e.pointerType!=='touch')return
+ cancelAnimationFrame(fr);tap=null;prevDist=0
+ pointers.set(e.pointerId,[e.clientX,e.clientY])
+ tagged={id:e.pointerId,x:e.clientX,y:e.clientY}
+})
+pins.addEventListener('pointermove',e=>{
+ if(!tagged||tagged.id!==e.pointerId||!pointers.has(e.pointerId))return
+ if(Math.hypot(e.clientX-tagged.x,e.clientY-tagged.y)<6)return
+ if(e.isTrusted)MapC.setPointerCapture(e.pointerId)
+ tagged=null;MapC.onpointermove(e)
+})
+for(const ev of ['pointerup','pointercancel'])pins.addEventListener(ev,e=>{
+ pointers.delete(e.pointerId);prevDist=0
+ if(tagged?.id===e.pointerId)tagged=null
+})
 MapC.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(fr);zoomAt(Math.exp(clamp(-e.deltaY*.002,-.3,.3)),e.offsetX,e.offsetY)},{passive:false})
 MapC.ondblclick=e=>zoomAt(1.65,e.offsetX,e.offsetY)
 MapC.onkeydown=e=>{if(e.key==="+"||e.key==="="||e.key==="-"){e.preventDefault();zoomAt(e.key==="-"?.7:1.4);return}let i=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].indexOf(e.key);if(i===-1)return;e.preventDefault();if(i===4)return world();dragged=true;cx+=[-75,75,0,0][i]/sc;cy+=[0,0,75,-75][i]/sy;draw()}
@@ -1690,7 +1908,7 @@ function rosterClick(k,move=true,group=false){
  detail.innerHTML='<div class="insetBar">'+icon('pin')+'<b>'+title+'</b>'+ic('dismiss','x','收起地点')+'</div>'+links+
  (list.length===1?'<p>'+yearsOf(q)+' · '+roleAt(q,at)+'</p><p>'+q.d+'</p>':'')+
  '<div class="scopeNote">'+(list.length===1&&q.source?'相关事件地点 · '+q.source:'按代表地点归组，位置为示意。')+'</div>'
- detail.hidden=false;panel.scrollTop=0
+ detail.hidden=false;panel.scrollTop=0;tray.peek()
  if(expanded)setExpand(false)
  if(move){dragged=false;frameCurrent();if(innerWidth<=840)window.scrollTo(0,0)}
 }
@@ -1717,7 +1935,7 @@ function locate(k,move=true){
  ${same.length?'<div class="adjacent">'+same.map(r=>a(r.key,(r.k==='e'?stampOf(r):'')+r.t+next(),'learn')).join('')+'</div>':''}
  ${nearby}${q.k!=='l'?a(key,'完整条目与脉络'+next(),'learn'):''}`
  detail.hidden=false
- panel.scrollTop=0
+ panel.scrollTop=0;tray.peek()
  $$('.regionRow,.chartRow').forEach(el=>el.classList.toggle('hot',el.dataset.row===k))
  if(expanded)setExpand(false)
  if(move){dragged=false;frameCurrent();if(innerWidth<=840)window.scrollTo(0,0)}
@@ -1735,7 +1953,7 @@ function keyClick(e){
  let [op,v]=act.split(':')
  if(!e.target.closest('.geoMenu')&&op!=='layers')menu.hidden=true
  if(op==='power')selectPower(v,!e.target.closest('#pins'))
- if(op==='focusPower'&&power){if(expanded)setExpand(false);focusOn(power)}
+ if(op==='focusPower'&&power){tray.fold();if(expanded)setExpand(false);focusOn(power)}
  if(op==='sortP'||op==='measure'||op==='profileOnly'){
   if(op==='profileOnly')profileOnly=v==='1'
   else if(op==='measure'){popMode=v==='1';hoverInfo(null,0,0);draw()}
@@ -1776,11 +1994,20 @@ function keyClick(e){
   const reset=!!selection||!!power
   facet='';if(v in layers)layers[v]=true
   if(v==='orgs')layers.powers=true
-  setMode(v);if(reset)world()
+  setMode(v);tray.browse();if(reset)overviewZone()
  }
  if(op==='object')showObject(v)
- if(op==='facet'){facet=v;setMode(part);world()}
+ if(op==='facet'){facet=v;setMode(part);overviewZone()}
  if(op==='dismiss'){const previous=power?listScroll:0;clearPower();detail.hidden=true;selection='';panel.scrollTop=previous;draw()}
+}
+const incoming=restored?.sheet??(restored?.part||initial?1:previous?.sheet===1?1:0)
+tray=readingTray(s,incoming,()=>{
+ if(!tray)return
+ adjustAxis();requestDraw()
+})
+if(tray.active){
+ expanded=false
+ if(restored?.zone==null&&previous?.zone==null)zone=7
 }
 const unbindRuler=bindAtlasRuler($('.scaleLine'),s)
 view.onclick=keyClick
@@ -1807,11 +2034,11 @@ observer.observe(MapC)
 activeAtlas={
  findPower:q=>{
   const text=norm(q);return text?powers.filter(r=>norm(r.name).includes(text)||r.en&&norm(r.en).includes(text)||r.place&&norm(r.place[0]).includes(text)).sort((a,b)=>Number(norm(b.name)===text)-Number(norm(a.name)===text)).slice(0,4).map(r=>({...r,link:s.tk+'/realm/'+r.id})):[]},
- home:()=>{setExpand(false);layers.powers=true;setMode('powers');world()},
- state:()=>!ready&&restored?{...restored}:({zone,part,studyFilters,popMode,profileOnly,mini:collapsed,layers:{...layers},power:power?.id,facet,sel:selection,x:cx,z:cy,zoom:sc/base,dragged,expanded,labels,scroll:panel.scrollTop,openSections:power?[...detail.querySelectorAll('details')].map(el=>el.open):null,region:$('#regionFilter')?.value,hidden:detail.hidden}),
- escape:()=>{if(!hint.hidden)hoverInfo(null,0,0);else if(!menu.hidden)menu.hidden=true;else if(expanded&&power&&!detail.hidden){clearPower();detail.hidden=true;draw()}else if(expanded)setExpand(false);else if(!detail.hidden){clearPower();selection="";detail.hidden=true;draw()}}
+ home:()=>{tray.fold();setExpand(false);layers.powers=true;setMode('powers');overviewZone()},
+ state:()=>!ready&&restored?{...restored}:({sheet:tray.level,zone,part,studyFilters,popMode,profileOnly,mini:collapsed,layers:{...layers},power:power?.id,facet,sel:selection,x:cx,z:cy,zoom:sc/base,dragged,expanded,labels,scroll:panel.scrollTop,openSections:power?[...detail.querySelectorAll('details')].map(el=>el.open):null,region:$('#regionFilter')?.value,hidden:detail.hidden}),
+ escape:()=>{if(!hint.hidden)hoverInfo(null,0,0);else if(!menu.hidden)menu.hidden=true;else if(tray.level)tray.fold();else if(expanded&&power&&!detail.hidden){clearPower();detail.hidden=true;draw()}else if(expanded)setExpand(false);else if(!detail.hidden){clearPower();selection="";detail.hidden=true;draw()}}
 }
-stopMap=()=>{unbindRuler();fleet.onclick=null;fleet.innerHTML='';alive=false;clearTimeout(detailTimer);observer.disconnect();relief.onload=relief.onerror=terrain.onload=terrain.onerror=null;cancelAnimationFrame(fr);scheduled<0?clearTimeout(-scheduled):cancelAnimationFrame(scheduled)}
+stopMap=()=>{tray.destroy();cancelAnimationFrame(shiftFrame);unbindRuler();fleet.onclick=null;fleet.innerHTML='';alive=false;clearTimeout(detailTimer);observer.disconnect();relief.onload=relief.onerror=terrain.onload=terrain.onerror=null;cancelAnimationFrame(fr);scheduled<0?clearTimeout(-scheduled):cancelAnimationFrame(scheduled)}
 }
 
 

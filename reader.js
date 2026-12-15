@@ -14,14 +14,22 @@ const D=document, $=s=>D.querySelector(s), $$=s=>[...D.querySelectorAll(s)]
 const view=$('#view'), sheet=$('#sheet'), body=$('#body'), kw=$('#kw'), quick=$('#quick')
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const {regions,periods,events,people,orgs,locations,sources}=DB
-const bucket={p:people,o:orgs,r:periods,e:events}, category={p:'人物',o:'组织',r:'地区与时期',e:'历史事件',y:'年份',c:'世纪',l:'地点'}
+const firstYear=-3400,lastYear=-1,firstCentury=-34,lastCentury=-1
+const indexById=items=>Object.fromEntries(items.map(q=>{
+ q.k=q.key[0]
+ return [Number(q.key.split('/')[1]),q]
+}))
+const bucket={p:indexById(people),o:indexById(orgs),r:indexById(periods),e:indexById(events)}, category={p:'人物',o:'组织',r:'地区与时期',e:'历史事件',y:'年份',c:'世纪',l:'地点'}
 const atlasYears=Object.keys(GEO).map(Number).sort((a,b)=>a-b)
-for(const [k,items]of Object.entries(bucket))items.forEach((q,i)=>Object.assign(q,{key:k+'/'+i,k}))
-const chron=events.slice().sort((a,b)=>a.y-b.y)
-const portraits=['李白','杜甫','王维','查理曼','孔子','秦始皇','苏轼','达芬奇']
+const studyYear=y=>Boolean(DB.eras[y])
+const recordByKey=k=>bucket[k[0]][k.slice(2)]
+const hostsOf=e=>(e.hosts||[]).map(recordByKey)
+const materials=events.filter(q=>q.through).sort((a,b)=>a.y-b.y)
+const chron=events.filter(q=>!q.through).sort((a,b)=>a.y-b.y)
+const portraits=['孔子','秦始皇']
 const persons=people.slice().sort((a,b)=>(portraits.includes(a.t)?portraits.indexOf(a.t):90)-(portraits.includes(b.t)?portraits.indexOf(b.t):90)||a.y-b.y)
 const person=n=>people.find(x=>x.t===n)
-let route='',parts=[],timeKey='y/744',indexKey='index/p',lastY=744,depth=0,stopMap=null
+let route='',parts=[],timeKey='y/-221',indexKey='index/p',lastY=-221,depth=0,stopMap=null
 const btn=(act,label,cls='',title='')=>`<button type="button" data-act="${esc(act)}" class="${cls}" ${title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':''}>${label}</button>`
 const a=(key,label,cls='',more='')=>`<a href="#${esc(key)}" class="${cls}" ${more}>${label}</a>`
 const url=(href,label)=>`<a rel="noopener noreferrer" target="_blank" href="${esc(href)}">${esc(label)} ${icon('external')}</a>`
@@ -33,7 +41,7 @@ const article=(title,html,r='',sym='',cls='')=>`<section class="block ${cls}">${
 const next=()=>icon('right'),arrow=s=>s+icon('arrow')
 const empty=(title,explain='')=>`<div class="empty"><b>${title}</b>${explain?small(explain):''}</div>`
 const mapjoin=(ar,fn)=>ar.map(fn).join('')
-const span=(x,y)=>!y?fy(x)+'年至今':x===y?year(x):fy(x)+' — '+fy(y)+' 年'
+const span=(x,y)=>!y?fy(x)+'年起':x===y?year(x):fy(x)+' — '+fy(y)+' 年'
 const fy=y=>(y<0?'前':'')+Math.abs(y),year=y=>fy(y)+'年',full=y=>(y<0?'公元前':'公元')+Math.abs(y)+'年'
 const centuries=y=>Math.sign(y)*Math.ceil(Math.abs(y)/100)
 const century=n=>fy(n)+'世纪'
@@ -41,19 +49,21 @@ const bounds=n=>n>0?[n*100-99,n*100]:[n*100,n*100+99]
 const seq=y=>y<0?y:y-1, yearAt=i=>i<0?i:i+1, shift=(y,n)=>yearAt(seq(y)+n)
 const overlap=(q,l,h)=>q.y<=h&&(!q.end||q.end>=l)
 const atYear=(y,r=0)=>periods.find(q=>q.r===r&&overlap(q,y,y))
-const era=y=>({744:'唐 · 天宝三载',745:'唐 · 天宝四载',742:'唐 · 天宝元年',743:'唐 · 天宝二年',755:'唐 · 天宝十四载',768:'唐 · 大历三年',1776:'清 · 乾隆四十一年',1799:'清 · 嘉庆四年',1492:'明 · 弘治五年',[-221]:'秦 · 始皇二十六年',800:'唐 · 贞元十六年',1840:'清 · 道光二十年',1914:'民国三年'}[y]||atYear(y)?.t||'')
-const inRange=y=>Number.isInteger(y)&&!!y&&y>=-999999&&y<=new Date().getFullYear()
-const validC=n=>Number.isInteger(n)&&!!n&&n>=-10000&&n<=centuries(new Date().getFullYear())
+const era=y=>DB.eras[y]?(y<=-301?'东周 · ':'西汉 · ')+hanAlias(DB.eras[y]):y===-221?'秦 · 始皇二十六年':atYear(y)?.t||''
+const inRange=y=>Number.isInteger(y)&&y>=firstYear&&y<=lastYear
+const validC=n=>Number.isInteger(n)&&n>=firstCentury&&n<=lastCentury
+const allowedTime=tk=>{
+ const [kind,val]=tk.split('/')
+ return tk==='bce'||kind==='y'&&inRange(+val)||kind==='c'&&validC(+val)
+}
 const fullTime=k=>k==='bce'?'前1000—前1年':k[0]==='y'?full(+k.split('/')[1]):century(+k.split('/')[1])
-const thumb=(i,cl='')=>`<span role="img" aria-label="AI 示意画" class="plate ${cl}" style="--px:${[.5,33.5,66.5,99.5][i%4]}%;--py:${[.5,33.5,66.5,99.5][Math.floor(i/4)]}%"></span>`
 function avatar(p){
- const i=portraits.indexOf(p.t)
- if(i>=0)return thumb(i,'face')
  return typeIcon(fieldId(p.fields[0]),'badge '+(p.k==='p'?'round':''))
 }
-const meta=q=>q.k==='p'?q.role:q.k==='o'?q.c+' · '+q.role:q.k==='r'?regions[q.r]+' · '+q.c:stampOf(q)+' · '+q.c
-const whoRow=(q,compact=false)=>a(q.key,avatar(q)+`<span class="whoText"><b>${q.t}</b><span>${q.fields[0]} · ${q.k==='o'?q.c:q.role}</span></span><small>${fieldDate(q)}</small>`+next(),'who'+(compact?' compact':''))
-const entryRow=(q,subtext='')=>a(q.key,`<span class="stamp">${q.k==='r'?regions[q.r]:stampOf(q)}</span><span><b>${q.t}</b><small>${subtext||q.c+(q.k==='r'?' · '+span(q.y,q.end):'')}</small></span>`+next(),'entry')
+const roleAt=(q,y)=>q.roleByYear?.[y]||q.rolePeriods?.find(([l,h])=>y>=l&&y<=h)?.[2]||q.role
+const meta=q=>q.k==='p'?roleAt(q,lastY):q.k==='o'?q.c+' · '+q.role:q.k==='r'?regions[q.r]+' · '+q.c:stampOf(q)+' · '+q.c
+const whoRow=(q,compact=false)=>a(q.key,avatar(q)+`<span class="whoText"><b>${q.t}</b><span>${q.fields[0]} · ${q.k==='o'?q.c:roleAt(q,lastY)}</span></span><small>${fieldDate(q)}</small>`+next(),'who'+(compact?' compact':''))
+const entryRow=(q,subtext='')=>a(q.key,`<span class="stamp">${q.k==='r'?regions[q.r]:stampOf(q)}</span><span><b>${q.t}</b><small>${subtext||q.c+(q.k==='r'?' · '+yearsOf(q):'')}</small></span>`+next(),'entry')
 function followed(qs){return '<div class="chips">'+mapjoin(qs,q=>a(q.key,q.t+next(),'chip'))+'</div>'}
 const agg=(list,limit,fn)=>mapjoin(list.slice(0,limit),fn)+(list.length>limit?'<details class="more"><summary>查看更多（'+(list.length-limit)+'）'+icon('down')+'</summary>'+mapjoin(list.slice(limit),fn)+'</details>':'')
 const namesIn=(q)=>q.who.map(person).filter(Boolean)
@@ -61,14 +71,15 @@ function sourcesHTML(keys){
  const links=[...new Map(keys.flatMap(k=>sources[k]||[]).filter(l=>/^https?:\/\//.test(l[1])).map(l=>[l[1],l])).values()]
  return links.length?article('参考资料与延伸阅读',mapjoin(links,([label,href])=>url(href,label)),'','book','refs'):''
 }
-const idKey='qwd2:'+location.pathname.replace(/index\.html$/,'')
+const idKey='chronomap.bce:'+location.pathname.replace(/index\.html$/,'')
+const canSave=key=>{
+ if(typeof key!=='string')return false
+ if(allowedTime(key))return true
+ if(!/^[lpoer]\/\d+$/.test(key))return false
+ const [k,n]=key.split('/')
+ return !!bucket[k]?.[n]
+}
 let saved=[],storage=true
-try{
- let v=JSON.parse(localStorage.getItem(idKey)||'null')
- if(!v){const prev=JSON.parse(localStorage.getItem('qwd1:'+location.pathname)||'[]')
- v=prev.flatMap(k=>/^[eryi]-?\d+$/.test(k)?[(k[0]==='i'?'p':k[0])+'/'+k.slice(1)]:/^s-?\d+,/.test(k)?['y/'+k.slice(1).split(',')[0]]:[])}
- saved=Array.isArray(v)?[...new Set(v.filter(k=>k==='bce'||typeof k==='string'&&/^[yperocl]\/-?\d+$/.test(k)))]:[]
-}catch{storage=false}
 function bookmark(key,withText=false){
  const on=saved.includes(key),txt=on?'已收藏':'收藏'
  return btn('mark:'+key,icon('bookmark',on)+(withText?txt:''),(withText?'plain':'ico')+' mark'+(on?' on':''),on?'取消收藏':'收藏')
@@ -91,13 +102,13 @@ const rightTools=(key,card=false)=>`<div class="tools">${bookmark(key,true)}${bt
 
 const topics={
  p:{politics:['政治','palace','#d1ab6f'],military:['军事','shield','#da8a76'],art:['艺术','art','#d096b5'],science:['科技','science','#79b7df'],literature:['文学','book','#7fc7a5'],thought:['思想','thought','#b6a6e2'],faith:['宗教','star','#d4c77f']},
- o:{state:['国家','palace','#d1ab6f'],religion:['宗教组织','star','#d4c77f'],alliance:['军事集团','shield','#da8a76'],gov:['政府机构','institute','#92b2bd'],party:['政治团体','users','#b6a6e2'],academic:['学术组织','science','#79b7df'],trade:['商业组织','trade','#7fc7a5'],international:['国际组织','globe','#80cacb']}
+ o:{state:['国家','palace','#d1ab6f'],civilization:['区域文化','globe','#8fc2bd'],religion:['宗教组织','star','#d4c77f'],alliance:['军事集团','shield','#da8a76'],gov:['政府机构','institute','#92b2bd'],party:['政治团体','users','#b6a6e2'],academic:['学术组织','science','#79b7df'],trade:['商业组织','trade','#7fc7a5'],international:['国际组织','globe','#80cacb']}
 }
 Object.assign(paths,{shield:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM12 3v18',art:'M14 21a9.5 9.5 0 1 1 7-11c1 5-3 5-6 5-2 0-3 1-1 3q2 2 0 3M6 11h1m1-4h1m3-1h1m3 3h1',science:'M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8m-5 3h1',thought:'M9 18c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9zM10 21h4m-2-3v-7l-2-2m2 2 2-2',trade:'M3 11v9h18v-9M2 10l3-6h14l3 6q-2 4-5 0-2 4-5 0-2 4-5 0-3 4-5 0M10 20v-5h4v5'})
 const fields={...topics.p,...topics.o},fieldId=label=>Object.keys(fields).find(k=>fields[k][0]===label)
 const matchesField=(q,id)=>!id||id===q.k||q.fields.includes(fields[id]?.[0])
 const yearsOf=q=>q.dateLabel||(q.period||'')+span(q.y,q.end)
-const stampOf=q=>(q.approx?'约':'')+year(q.y)
+const stampOf=q=>q.through?span(q.y,q.through):(q.approx?'约':'')+year(q.y)
 const typeIcon=(field,cls='')=>{
  const [label,symbol,color]=fields[field]
  return `<span class="typeIcon ${cls}" style="--accent:${color}" title="${label}">${icon(symbol)}</span>`
@@ -159,7 +170,7 @@ const fieldDate=q=>q.dateLabel?q.dateLabel:q.period&&q.period!=='约'?'<span>'+q
 const areaOptions=s=>!s.mill?'':'<optgroup label="地图分区">'+mapjoin(areas,([t,rs],i)=>'<option value="a'+i+'">'+t+' · '+s.ev.filter(e=>rs.includes(e.r)).length+' 条</option>')+'</optgroup>'
 
 
-const regionalLabel=i=>({3:'希腊世界',5:'埃及',6:'中美洲'}[i]||regions[i])
+const regionalLabel=i=>({3:'欧洲',5:'埃及',6:'美洲'}[i]||regions[i])
 
 // A time window counts only the recorded span (life, reign or attestation) of an entry.
 function scopeFor(k,v){
@@ -168,9 +179,15 @@ function scopeFor(k,v){
  const hit=q=>overlap(q,l,h)
  return {tk,l,h,ps:persons.filter(hit),os:orgs.filter(hit)}
 }
+const spotFor=(q,y)=>{
+ const v=y<=-301&&q.olderSpot||q.spot
+ const change=q.siteYears?.find(([l,h])=>l<=y&&y<=h)
+ return change?{...v,c:change[2],x:change[3],z:change[4]}:v
+}
 function scopeSpot(q,s){
  if(q.indirect)return null
- const site=q.spot
+ if(!s.c&&q.k==='p'&&q.visits?.[s.y]){const where=bucket.e[q.visits[s.y]];if(where)return {x:where.x,z:where.z,r:where.r,c:where.c,source:where.t}}
+ const site=spotFor(q,s.y||s.l)
  if(site&&s.l<=site.to&&s.h>=site.from&&overlap(q,Math.max(s.l,site.from),Math.min(s.h,site.to)))return site
  const e=s.ev.find(e=>q.k==='p'?e.who.includes(q.t):q.events.includes(events.indexOf(e)))
  return e?{c:e.c,x:e.x,z:e.z,r:e.r,source:e.t}:null
@@ -178,7 +195,7 @@ function scopeSpot(q,s){
 function scopeNote(kind,sel){
  const states=sel.filter(q=>matchesField(q,'state')).length
  return kind==='p'?'收录 '+sel.length+' 人，按生卒、在位或见载时段筛选。':
-  (states===sel.length&&states?'收录 '+states+' 个政权，含诸侯国和城邦。':states?'收录 '+sel.length+' 个组织，其中 '+states+' 个政权，含诸侯国和城邦。':'当前分类收录 '+sel.length+' 个组织。')
+  (states===sel.length&&states?'收录 '+states+' 个政体，含诸侯国和城邦。':states?'收录 '+sel.length+' 条，其中 '+states+' 个政体，含诸侯国和城邦。':'当前分类收录 '+sel.length+' 个组织。')
 }
 function rosterRow(q,site){
  return '<div class="rosterRow">'+whoRow(q,true)+(site?btn('entryPin:'+q.key,icon('pin'),'rowPin','定位'+q.t+' · '+site.c):'')+'</div>'
@@ -191,14 +208,15 @@ function byArea(list,tk){
  const [k,v]=tk.split('/'),{l,h}=scopeFor(k,v)
  const groups=new Map()
  for(const q of list){
-  if(!q.spot||l<q.spot.from||h>q.spot.to)return []
-  const r=q.spot.r
+  const spot=spotFor(q,l)
+  if(!spot||l>spot.to||h<spot.from)return []
+  const r=spot.r
   if(!groups.has(r))groups.set(r,[])
   groups.get(r).push(q)
  }
  return groups.size>1?[...groups].sort(([a],[b])=>a-b):[]
 }
-const regionName=r=>({0:'周王室与诸侯',2:'两河流域与周边',5:'埃及',8:'黎凡特',9:'北非西部'}[r]||regionalLabel(r))
+const regionName=r=>({0:'中国',2:'西亚',5:'埃及',8:'黎凡特',9:'北非西部'}[r]||regionalLabel(r))
 function groupedList(list,tk,renderGroup){
  const groups=byArea(list,tk)
  if(!groups.length)return renderGroup(list)
@@ -218,14 +236,14 @@ function requestFrame(y){
  if(pendingFrames.has(y))return pendingFrames.get(y)
  const load=new Promise((resolve,reject)=>{
   const s=D.createElement('script')
-  s.src='assets/frames/'+y+'.js?v=6.4'
+  s.src='assets/frames/'+y+'.js?v=9.0'
   const done=()=>{s.remove();pendingFrames.delete(y);if(frameStore.has(y))resolve(frameStore.get(y));else reject(Error('地图分期加载失败'))}
   s.onload=s.onerror=done;D.head.append(s)
  })
  pendingFrames.set(y,load);return load
 }
 // The date on a reconstruction and its display interval are separate. Explicit handovers prevent obsolete labels around turning points.
-const handovers=[[-1046,-1001,-1000],[-911,-901,-900],[-770,-751,-750],[-608,-601,-600],[-221,-219,-218],[-209,-207,-210],[25,29,30],[220,223,224],[581,586,587],[618,622,623],[907,910,911],[1368,1374,1375],[1644,1644,1645]]
+const handovers=[[-1046,-1001,-1000],[-911,-901,-900],[-770,-751,-750],[-608,-601,-600],[-221,-219,-218],[-209,-207,-210]]
 function mapAt(y){
  if(y<atlasYears[0])return 0
  const adjusted=handovers.find(([l,h])=>y>=l&&y<=h)
@@ -234,47 +252,34 @@ function mapAt(y){
  return i<0?atlasYears.at(-1):atlasYears[i-1]
 }
 const geoWindows=new Map()
-for(let t=atlasYears[0];t<=new Date().getFullYear();t++)if(t){
+for(let t=atlasYears[0];t<=lastYear;t++)if(t){
  const y=mapAt(t)
  if(!geoWindows.has(y))geoWindows.set(y,[t,t])
  geoWindows.get(y)[1]=t
 }
-const dateContext=s=>s.mill?-221:s.c?Math.min(new Date().getFullYear(),centuries(lastY)===s.n?lastY:s.l+(s.n<0?50:49)):s.y
+const dateContext=s=>s.mill?-221:s.c?Math.min(lastYear,centuries(lastY)===s.n?lastY:s.l+(s.n<0?50:49)):s.y
 const atlasColors=['#e2ad54','#7dc1b3','#cb806d','#93aad9','#d49db7','#84b88b','#bd9ada','#d8ce78','#58b8cb','#e18f56','#accfeb']
-const powerColor=n=>({'Tang Dynasty':'#e3ac59','Zhou Dynasty':'#e1ae54','Qin Dynasty':'#dc8a54','Han Dynasty':'#ed996b','Neo-Assyrian Empire':'#67cfc2','New Kingdom of Egypt':'#cb8564','Umayyad Caliphate':'#71bea5','Tibetan Empire':'#bf96d2','Türgesh':'#88add7','Byzantine Empire':'#c98491','Roman Empire':'#cb735b'}[GEO_NAMES[n]?.[0]]||atlasColors[(Math.imul(n+119,2654435761)>>>8)%atlasColors.length])
+const powerColor=n=>({'Zhou Dynasty':'#e1ae54','Qin Dynasty':'#dc8a54','Han Dynasty':'#ed996b','Neo-Assyrian Empire':'#67cfc2','New Kingdom of Egypt':'#cb8564','Roman Empire':'#cb735b'}[GEO_NAMES[n]?.[0]]||atlasColors[(Math.imul(n+119,2654435761)>>>8)%atlasColors.length])
 const geoSpecial={
- 'Umayyad Caliphate':'倭马亚王朝','Kingdom of the Franks':'法兰克王国','Abbasid Caliphate':'阿拔斯王朝','Qin Dynasty':'秦朝','Egypt':'埃及第二十二王朝','Antigonid Macedonia':'马其顿王国'
+ 'Qin Dynasty':'秦朝','Egypt':'埃及第二十二王朝','Antigonid Macedonia':'马其顿王国'
 }
 function titleAt(n,y){
  const [name,zh]=GEO_NAMES[n]
- if(name==='Han Dynasty')return y<=8?'西汉':'东汉'
+ if(name==='Han Dynasty')return '西汉'
  if(name==='Han'&&y>=-206&&y<0)return '汉国'
  if(name==='Zhou Dynasty')return y<=-771?'西周':'东周'
- if(name==='Later Zhou'&&y>0)return '后周'
  if(name==='New Kingdom of Egypt'&&y>=-1069)return y>=-945?'埃及第二十二王朝':'埃及'
- if(name==='Tang Dynasty'&&y>=690&&y<705)return '武周'
- if(name==='Kingdom of Italy'&&y<775)return '伦巴第王国'
- if(name==='Yamato'&&y<700)return '大和政权'
- if(name==='Mongol Empire'&&y>=1271&&y<=1293)return '蒙古帝国及元朝'
- if(name==='Later Jin Dynasty'&&y>=1636)return '清朝'
- if(name==='Great Yuan'&&y>1200)return '元朝'
  if(name==='Kingdom of Israel'&&y<-930)return '古以色列地区'
  if(name==='Kingdom of Kush'&&y<-760)return '努比亚地区'
  return zh||name
 }
 const corePlaces={
- '唐朝':['长安',108.94,34.26],'武周':['神都洛阳',112.46,34.62],'西周':['镐京',108.75,34.21],'东周':['洛邑',112.5,34.7],'西汉':['长安',108.94,34.26],'东汉':['洛阳',112.46,34.62],'秦朝':['咸阳',108.8,34.36],'秦国':['关中',108,34.45],'隋朝':['大兴城',108.94,34.26],'西晋':['洛阳',112.46,34.62],'东晋':['建康',118.8,32.05],'北宋':['开封',114.35,34.8],'南宋':['临安',120.15,30.26],'元朝':['大都',116.4,39.9],'明朝':['北京',116.4,39.9],'清朝':['北京',116.4,39.9],'江户幕府':['江户',139.75,35.68],'吐蕃':['逻些',91.13,29.65],'南诏':['洱海',100.19,25.68],
- '新亚述帝国':['亚述城',43.26,35.46],'巴比伦尼亚':['巴比伦',44.42,32.54],'新巴比伦王国':['巴比伦',44.42,32.54],'以色列北国':['撒马利亚',35.19,32.27],'犹大王国':['耶路撒冷',35.22,31.78],'埃及第二十二王朝':['塔尼斯',31.88,30.97],'埃兰':['苏萨',48.26,32.19],'乌拉尔图王国':['图什帕',43.33,38.5],'雅典城邦':['雅典',23.73,37.98],'斯巴达':['斯巴达',22.43,37.08],'马其顿王国':['佩拉',22.52,40.76],'阿契美尼德帝国':['波斯波利斯',52.89,29.94],'塞琉古王朝':['安条克',36.16,36.2],'托勒密王朝':['亚历山大港',29.9,31.2],'孔雀王朝':['华氏城',85.14,25.61],'迦太基':['迦太基',10.32,36.85],'罗马共和国':['罗马',12.48,41.9],'罗马帝国':['罗马',12.48,41.9],'东罗马帝国':['君士坦丁堡',28.98,41.01],'拜占庭帝国':['君士坦丁堡',28.98,41.01],'萨珊波斯':['泰西封',44.58,33.09],'倭马亚王朝':['大马士革',36.3,33.51],'阿拔斯王朝':['巴格达',44.4,33.32],'法兰克王国':['巴黎',2.35,48.86],'南越国':['番禺',113.25,23.13],'吴国':['姑苏',120.62,31.32],'越国':['会稽',120.58,30.0],'赵国':['邯郸',114.5,36.6],'魏国':['大梁',114.34,34.8],'韩国':['新郑',113.74,34.39],
- '法国':['巴黎',2.35,48.86],'中国':['北京',116.4,39.9],'俄罗斯':['莫斯科',37.62,55.75],'美国':['华盛顿',-77.04,38.91],'印度':['新德里',77.21,28.61],'德国':['柏林',13.4,52.52],'英国':['伦敦',-.12,51.5],'奥斯曼帝国':['君士坦丁堡',28.98,41.01]
+ '西周':['镐京',108.75,34.21],'东周':['洛邑',112.5,34.7],'西汉':['长安',108.94,34.26],'秦朝':['咸阳',108.8,34.36],'秦国':['关中',108,34.45],
+ '新亚述帝国':['亚述城',43.26,35.46],'巴比伦尼亚':['巴比伦',44.42,32.54],'新巴比伦王国':['巴比伦',44.42,32.54],'以色列北国':['撒马利亚',35.19,32.27],'犹大王国':['耶路撒冷',35.22,31.78],'埃及第二十二王朝':['塔尼斯',31.88,30.97],'埃兰':['苏萨',48.26,32.19],'乌拉尔图王国':['图什帕',43.33,38.5],'雅典城邦':['雅典',23.73,37.98],'斯巴达':['斯巴达',22.43,37.08],'马其顿王国':['佩拉',22.52,40.76],'阿契美尼德帝国':['波斯波利斯',52.89,29.94],'塞琉古王朝':['安条克',36.16,36.2],'托勒密王朝':['亚历山大港',29.9,31.2],'孔雀王朝':['华氏城',85.14,25.61],'迦太基':['迦太基',10.32,36.85],'罗马共和国':['罗马',12.48,41.9],'罗马帝国':['罗马',12.48,41.9],'南越国':['番禺',113.25,23.13],'吴国':['姑苏',120.62,31.32],'越国':['会稽',120.58,30.0],'赵国':['邯郸',114.5,36.6],'魏国':['大梁',114.34,34.8],'韩国':['新郑',113.74,34.39],
+
 }
 function coreOf(name,y,q){
- if(name==='倭马亚王朝'&&y>=745)return ['哈兰',39.03,36.86]
- if(name==='日本'&&y>=740&&y<745)return y===744?['难波京',135.52,34.68]:['恭仁京',135.82,34.76]
- if(name==='明朝'&&y<1421)return ['南京',118.79,32.05]
- if(name==='阿拔斯王朝'&&y<762||name==='清朝'&&y<1644||name==='奥斯曼帝国'&&y<1453||name==='美国'&&y<1800)return null
- if(name==='日本')return y>=710&&y<784?['平城京',135.8,34.68]:y>=794&&y<1868?['京都',135.77,35]:y>=1868?['东京',139.77,35.68]:null
  if(name==='新亚述帝国'&&y>=-879)return y>=-705?['尼尼微',43.15,36.36]:['尼姆鲁德',43.32,36.1]
- if(name==='法兰克王国'&&y>=794)return ['亚琛',6.08,50.78]
  if(name==='以色列北国'&&y<-880)return null
  if(name==='郑国'&&y>=-770)return ['新郑',113.74,34.39]
  if(name==='楚国'&&y>=-680)return null
@@ -296,12 +301,20 @@ function geoZone(x,z){
 
 
 function preparePowers(data,s,at,ref){
- const profiles=s.os.filter(o=>matchesField(o,'state')&&overlap(o,at,at))
+ const audited=studyYear(at)
+ const profiles=s.os.filter(o=>(audited?o.layer:matchesField(o,'state'))&&overlap(o,at,at))
+ // In 29–28 BCE the previous reference still separates the transferred Egyptian territory.
+ if(at===-29||at===-28){
+  const eg=data.find(r=>r[0]===1057)
+  if(eg)data=data.map(r=>r[0]===1170?[1170,r[1]+eg[1],...r.slice(2,8),r[8].concat(eg[8])]:r)
+ }
  const matched=new Set(),rows=[]
  for(const [id,area,x,z,x0,z0,x1,z1,paths] of data){
-  const name=titleAt(id,at),en=GEO_NAMES[id][0]
+  const verified=audited?profiles.find(o=>DB.bindings[id]?.includes(o.key)):null
+  if(audited&&!verified)continue
+  const name=verified?.t||titleAt(id,at),en=GEO_NAMES[id][0]
   if(!paths.length||!name)continue
-  const profile=profiles.find(o=>o.t===name||o.t===geoSpecial[en]||o.mapName===name)
+  const profile=verified||profiles.find(o=>o.t===name||o.t===geoSpecial[en]||o.mapName===name)
   if(profile)matched.add(profile)
   let path=new Path2D()
   for(const ar of paths){
@@ -309,15 +322,17 @@ function preparePowers(data,s,at,ref){
    for(let i=2;i<ar.length;i+=2)path.lineTo(ar[i]/100,-ar[i+1]/100)
    path.closePath()
   }
-  const place=coreOf(name,at,profile)
+  const site=profile&&spotFor(profile,at)
+  const place=audited&&site?[site.c,site.x,site.z]:coreOf(name,at,profile)
   rows.push(studyPower({id,area,name,en,profile,place,x,z,x0,z0,x1,z1,path,col:powerColor(id),ref,region:geoZone(x,z)},at))
  }
  // A catalogue profile without a contemporary shape can only be shown as a point.
  for(const q of profiles){
   if(matched.has(q)||q.requiresShape)continue
-  const point=coreOf(q.t,at,q)
+  const site=spotFor(q,at)
+  const point=audited&&site?[site.c,site.x,site.z]:coreOf(q.t,at,q)
   if(!point)continue
-  const [city,x,z]=point,id=GEO_NAMES.length+orgs.indexOf(q)
+  const [city,x,z]=point,id=DB.pointOffset+Number(q.key.split('/')[1])
   rows.push(studyPower({id,name:q.t,profile:q,place:point,x,z,x0:x,x1:x,z0:z,z1:z,area:0,region:geoZone(x,z),col:powerColor(id)},at))
  }
  const center=new Map()
@@ -331,6 +346,16 @@ function viewStats(s,count){
  const tools=[['powers','palace','政体',count],['events','book','事件',s.ev.length],['people','users','人物',s.ps.length],['orgs','institute','组织',s.os.length]]
  return tools.map(([key,ic,txt,n])=>btn('switch:'+key,icon(ic)+'<span>'+txt+'</span><b>'+n+'</b>','value '+key,key==='powers'?'本图的政体、区域与中心点':'本站在'+fullTime(s.tk)+'收录的'+txt)).join('')
 }
+function centuryPicker(s,at){
+ if(!s.c||s.mill||!studyYear(s.l))return ''
+ const counts=Array(100).fill(0)
+ for(const e of s.ev) counts[e.y-s.l]++
+ return `<details class="centuryPicker" ${typeof innerWidth!=='undefined'&&innerWidth>840?'open':''}><summary><b>逐年查阅</b><span>100 年 · ${s.ev.length} 件纪事</span></summary>
+ <div class="yearGrid">${mapjoin(counts,(v,i)=>{
+  const y=i+s.l,caption=full(y)+' · '+era(y)+' · '+v+' 件'
+  return a('y/'+y,''+(-y),'intensity'+(v>6?3:v>=4?2:v>0?1:0)+(y===at?' currentYear':''),'title="'+caption+'" aria-label="'+caption+'"')
+ })}</div><div class="scaleKey"><span>公元前 · 选数字进入该年</span><i></i>1–3<i></i>4–6<i></i>7+ 件</div></details>`
+}
 function powerList(rows,s,ref,at,popMode=false,profileOnly=false){
  if(!ref)return empty('当前年份无可用疆域资料',a('y/-3400','查看最早参考图 · 前3400年','link'))
  const visible=profileOnly?rows.filter(r=>r.profile):rows
@@ -339,52 +364,28 @@ function powerList(rows,s,ref,at,popMode=false,profileOnly=false){
  const switcher=populated?'<div class="statSwitch">'+['面积','人口 '+populated].map((v,i)=>'<button data-act="measure:'+i+'" aria-pressed="'+(!!i===popMode)+'">'+v+'</button>').join('')+'</div>':''
  const item=r=>btn('power:'+r.id,`<i style="--p:${r.col}"></i><span><b>${esc(r.name)}${r.profile?'<span class="hasStory" title="有历史专条">'+icon('book')+'</span>':''}</b><small>${esc(r.place?.[0]||r.region)}</small></span><span class="extent">${popMode?(r.pop?popText(r.pop)+'<small>'+year(r.pop.year)+'</small>':'<small>未收录</small>'):r.area?areaNum(r.area):'中心点'}${!popMode&&r.area?'<u style="--p:'+r.col+';--w:'+Math.max(1,100*r.area/max)+'%"></u>':''}</span>${next()}`,'powerRow',r.name+' · '+(popMode?popCaption(r.pop)+' '+popText(r.pop):geoArea(r.area)))
  return `<div class="realmHeader"><div class="frameHead"><b>${year(at)} · 政体与区域</b><small>参考 ${year(ref)}</small>${btn('explain',icon('info')+'读图','learn')}</div>
- <div class="studyTotal"><div class="statSwitch"><button data-act="profileOnly:0" aria-pressed="${!profileOnly}">全部 ${rows.length}</button><button data-act="profileOnly:1" aria-pressed="${profileOnly}" ${!profiles?'disabled':''}>有专条 ${profiles}</button></div>${switcher}</div>
- ${popMode&&at<1960?'<div class="metricCaveat">按各条所注年份和口径展示，户籍与估算不宜直接比较。</div>':''}
- <div class="sortNote">${btn('sortP',icon('list')+'按地区','learn')}<span>地点 / 地区</span><span>${popMode?"人口 / 年份":"面积/km²"}</span></div></div><div id="powerList">${shapes.map(item).join('')}${dots.length?'<div class="areaHeader">仅标中心 · 边界缺载</div>'+dots.map(item).join(''):''}</div>`
+ ${studyYear(at)?'<div class="studyTotal sampleTop">'+(s.c?'<b>前'+(-at)+'年</b>':a('c/'+centuries(at),century(centuries(at))+next(),'learn'))+'<span>'+shapes.length+' 个轮廓 · '+dots.length+' 处点位</span>'+a('about','口径','learn')+'</div>':`<div class="studyTotal"><div class="statSwitch"><button data-act="profileOnly:0" aria-pressed="`+(!profileOnly)+`">全部 `+rows.length+`</button><button data-act="profileOnly:1" aria-pressed="`+(!!profileOnly)+`" `+(!profiles?"disabled":"")+`>有专条 `+profiles+`</button></div>`+switcher+`</div>`}
+ ${popMode?'<div class="metricCaveat">按各条所注年份和口径展示，户籍与估算不宜直接比较。</div>':''}
+ <div class="sortNote">${btn('sortP',icon('list')+'按地区','learn')}<span>地点 / 地区</span><span>${popMode?"人口 / 年份":"面积/km²"}</span></div></div>${studyEntry(s)}${centuryPicker(s,at)}<div id="powerList">${shapes.map(item).join('')}${dots.length?'<div class="areaHeader">仅标中心 · 边界缺载</div>'+dots.map(item).join(''):''}</div>`
 }
 const chartRef='https://github.com/ucmerced-giscenter/cliopatria/releases/tag/v1.2-dev'
 const chartBy='https://doi.org/10.1038/s41597-025-04516-9'
 function frameNotes(ref){
  const years=geoWindows.get(ref)
  const when=years?'<p>本图取自'+year(ref)+'的复原资料，用于'+span(...years)+'。同一张图可供连续年份参考，政权名称按所选年份校订。资料空白处保留地形。</p>':''
- modal('如何阅读历史疆域',when+`<p>色块代表资料中的政权或历史区域，菱形表示政体中心。列表中的书本图标表示有历史专条。桌面悬停在色块或政体标签上查看速览，手机点按查看详情。切换人口可在地图和列表中读取对应年份。图源收录范围仅代表底图记录的年代。放大后显示的海岸线、河湖和地形取自现代地理资料，古代水系可能不同。只有中心点的条目不补画国界。同一政权沿用同一颜色。色块可能相互重叠，面积按参考图中各部分的面积合计后取近似值，不能当作精确国土统计。</p><p>顶部政体数包括参考图中的区域和补充的中心点。人物与事件按所选时段在本站的收录统计。世纪视图选一个代表年份绘图，事件与人物仍按整个世纪查阅。</p><p>参考图覆盖前3400年至2024年。更晚的年份展示最后一期参考图。图形采用世界尺度简化，地理轮廓与标注均供历史学习参考。</p><div class="external">${url(chartRef,'UC Merced · Aligned Cliopatria v1.2')}${url(chartBy,'Bennett 等 · 数据与方法')}${url('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0 · 中文标注及简化说明见站点文档')}</div>`)
-}
-const trendData={}
-function atlasTrend(payload){Object.assign(trendData,payload)}
-function showTrend(r,reference,node){
- const paint=()=>{
-  if(!node?.isConnected)return
-  const data=trendData[r.id]||[]
-  if(data.length<2)return
-  const i=data.findIndex(([y])=>y===reference)
-  const start=Math.max(0,Math.min(data.length-7,i-3)),rows=data.slice(start,start+7)
-  const peak=Math.max(...rows.map(t=>t[1]))||1
-  node.innerHTML=`<div class="minorTitle">历期图示面积 <small>点柱形换年</small></div><div class="trend">${rows.map(([y,n])=>a('y/'+y+'/realm/'+r.id,'<i style="height:'+Math.max(3,30*n/peak)+'px"></i><span>'+fy(y)+'</span>',y===reference?'now':'','aria-label="'+year(y)+' '+geoArea(n)+'" title="'+year(y)+' '+geoArea(n)+'"')).join('')}</div>`
- }
- if(trendData[r.id])return paint()
- const script=D.createElement('script')
- script.src='assets/trends/'+Math.floor(r.id/50)+'.js?v=6.4'
- script.onload=()=>{script.remove();paint()};script.onerror=()=>script.remove();D.head.append(script)
+ modal('如何阅读历史疆域',when+`<p>色块代表资料中的政权或历史区域，菱形表示政体中心。列表中的书本图标表示有历史专条。桌面悬停在色块或政体标签上查看速览，手机点按查看详情。图源收录范围仅代表底图记录的年代。放大后显示的海岸线、河湖和地形取自现代地理资料，古代水系可能不同。只有中心点的条目不补画国界。同一政权沿用同一颜色。色块可能相互重叠，面积按参考图中各部分的面积合计后取近似值，不能当作精确国土统计。</p><p>顶部政体数包括参考图中的区域和补充的中心点。人物与事件按所选时段在本站的收录统计。世纪视图选一个代表年份绘图，事件与人物仍按整个世纪查阅。</p><p>本卷使用公元前3400年至前1年的分期资料。图形采用世界尺度简化，地理轮廓与标注均供历史学习参考。</p><div class="external">${url(chartRef,'UC Merced · Aligned Cliopatria v1.2')}${url(chartBy,'Bennett 等 · 数据与方法')}${url('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0 · 中文标注及简化说明见站点文档')}</div>`)
 }
 
 
-
-// A date on a map, a political period and a population observation are independent.
+// A map reference, a political period and a population observation have distinct dates.
 function studyPower(r,at){
  const q=r.profile
  r.at=at
- r.now=q?.events.map(i=>events[i]).filter(e=>e.y===at)||[]
- r.feat=q?.features?.find(f=>at>=f.l&&at<=f.h)
+ r.now=q?.events.map(i=>events[i]).filter(e=>!e.through&&e.y===at)||[]
  r.pop=q?.census?.find(p=>at>=p.year&&at<=p.until)
- const wdi=DB.population.series[r.en]
- if(!r.pop&&wdi&&r.path){
-  const [code,start,values]=wdi,yr=Math.min(2024,at),i=yr-start
-  if(values[i]>0)r.pop={year:yr,n:values[i],kind:'年中估计人口',code,prev:values[i-1],note:'世界银行按统计经济体发布，统计范围与地图轮廓可能有差异。'+(at>yr?'本站序列截至2024年。':'')}
- }
  return r
 }
-const popText=p=>!p?'本期未收录':p.n>=1e8?+(p.n/1e8).toFixed(2)+'亿':p.n>=1e4?+(p.n/1e4).toFixed(p.n>=1e6?1:2)+'万':p.n.toLocaleString('zh-CN')
+const popText=p=>!p?'未收录':p.n>=1e8?+(p.n/1e8).toFixed(2)+'亿':p.n>=1e4?+(p.n/1e4).toFixed(1)+'万':p.n.toLocaleString('zh-CN')
 const popCaption=p=>p?year(p.year)+' · '+p.kind:'人口'
 function knownLife(r){
  if(r.profile)return yearsOf(r.profile)
@@ -392,84 +393,98 @@ function knownLife(r){
  return dates?.length===2?'图源收录 '+span(...dates):'起止年未收录'
 }
 const geoTag=r=>r.path?geoArea(r.area):'仅标中心'
-function populationDiff(p){
- if(!p?.prev)return ''
- const n=(p.n/p.prev-1)*100
- return year(p.year)+'比'+year(p.year-1)+(n>=0?'增长':'减少')+Math.abs(n).toFixed(2)+'%'
-}
 function studyLinks(keys){
- return [...new Map(keys.flatMap(k=>sources[k]||[]).filter(z=>/^https?:\/\//.test(z[1])).map(z=>[z[1],z])).values()].map(([label,href])=>url(href,label)).join('')
-}
-function censusDetail(p){
- if(!p)return ''
- const source=p.code?url('https://data.worldbank.org/indicator/SP.POP.TOTL?locations='+p.code,'世界银行 · '+p.code+' · SP.POP.TOTL'):studyLinks(p.s)
- const stat=p.households?' · '+p.households.toLocaleString('zh-CN')+'户':p.bounds?' · 区间 '+p.bounds.map(n=>popText({n})).join('–'):''
- return `<details class="popNote"><summary>${p.households?'登记 '+p.households.toLocaleString('zh-CN')+' 户':p.bounds?'估算区间 '+p.bounds.map(n=>popText({n})).join('–'):populationDiff(p)||p.kind} <span>口径与出处</span></summary><p>${popCaption(p)}　${p.n.toLocaleString('zh-CN')} 人${stat}。${esc(p.note)}</p>${source}</details>`
+ const sourcesByUrl=new Map(keys.flatMap(k=>sources[k]||[]).filter(z=>/^https?:\/\//.test(z[1])).map(z=>[z[1],z]))
+ return mapjoin([...sourcesByUrl.values()],([label,href])=>url(href,label))
 }
 function powerPreview(r){
  const p=r.pop,place=[r.region,r.place?.[0]].filter(Boolean).join(' · ')
- const line=r.now.length?r.now.slice(0,2).map(e=>e.t).join('、'):r.feat?.body||populationDiff(p)||r.profile?.why
- const tags=r.now.length?'当年　':''
+ const line=r.now.length?r.now.slice(0,2).map(e=>e.t).join('、'):r.profile?.why
  return `<div class="tipTitle"><b>${esc(r.name)}</b><small>${esc(place)}</small></div>
  <div class="tipYears">${esc(knownLife(r))}</div>
  <div class="tipMetrics"><div><small>${popCaption(p)}</small><strong>${popText(p)}${p?'人':''}</strong></div><div><small>${r.path?year(r.ref)+' · 图示面积':'定位方式'}</small><strong>${geoTag(r)}</strong></div></div>
- ${line?'<div class="tipLine">'+tags+esc(line.split('。')[0])+(tags?'':'。')+'</div>':''}
+ ${line?'<div class="tipLine">'+(r.now.length?'当年　':'')+esc(line.split('。')[0])+'</div>':''}
  <div class="tipFoot">${year(r.at)} · 点击查看详情 ${next()}</div>`
-}
-function countryRecord(q){
- if(!q.features&&!q.census)return ''
- return article('人口与历史分期',(q.census||[]).map(p=>'<div class="popEntry">'+popCaption(p)+'　'+popText(p)+'人'+censusDetail(p)+'</div>').join('')+(q.features||[]).map(f=>'<div class="chapterFact"><strong>'+esc(f.title)+'</strong><span>'+span(f.l,f.h)+'</span><p>'+esc(f.body)+'</p><div class="studyRef">'+studyLinks(f.s)+'</div></div>').join(''),'','book')
 }
 function activeLink(q,p,at){return !(q?.linksFrom?.[p.t]>at)}
 function detailHeading(label,sub=''){
  return `<div class="recordTitle"><b>${label}</b><i></i>${sub?'<span>'+sub+'</span>':''}</div>`
 }
-function peopleCards(list){
- const rows=list.map((p,i)=>{
+function takeRows(items,limit,unit,render){
+ const visible=items.slice(0,limit).map(render).join('')
+ return items.length<=limit?visible:visible+'<details class="morePeople"><summary>展开其余 '+(items.length-limit)+' '+unit+'</summary>'+items.slice(limit).map(render).join('')+'</details>'
+}
+function peopleCards(list,at){
+ return takeRows(list,5,'人',p=>{
   const field=fieldId(p.fields[0])
-  const role=p.role.split('·').at(-1)
-  const intro=p.why||p.d
-  return a(p.key,`${field?typeIcon(field):icon('users')}<b>${esc(p.t)}</b><span>${esc(role)}</span><time>${esc(yearsOf(p).replaceAll(' ',''))}</time>${next()}`,'recordPerson studyPerson','title="'+esc(intro)+'"')+(i===0?'<div class="leadPerson">'+esc(p.d.split('。')[0]||p.d)+'。</div>':'')
+  const role=roleAt(p,at).split('·').at(-1)
+  const date=p.continues?fy(p.y)+'年起':yearsOf(p).replaceAll(' ','')
+  return a(p.key,`${field?typeIcon(field):icon('users')}<b>${esc(p.t)}</b><span>${esc(role)}</span><time>${esc(date)}</time>${next()}`,'recordPerson studyPerson','title="'+esc(p.d)+'"')
  })
- return rows.slice(0,6).join('')+(list.length>6?'<details class="morePeople"><summary>其余 '+(list.length-6)+' 人　'+esc(list.slice(6,10).map(p=>p.t).join('、'))+'</summary>'+rows.slice(6).join('')+'</details>':'')
 }
 function eventStrip(list,oneYear=false){
- return list.map(e=>a(e.key,'<time>'+(oneYear?icon('pin'):stampOf(e))+'</time><b>'+esc(e.t)+'</b><small>'+esc(e.c)+'</small>'+next(),'recordEvent relatedRow')).join('')
+ return takeRows(list,5,'件',e=>a(e.key,'<time>'+(oneYear&&!e.approx?icon('pin'):stampOf(e))+'</time><b>'+esc(e.t)+'</b><small>'+esc(e.c)+'</small>'+next(),'recordEvent relatedRow'))
 }
 function recordMetric(sym,attr,value,caption,cls){
  return `<div class="datum ${cls}"><small>${icon(sym)}${attr}</small><strong>${value}</strong><span>${caption}</span></div>`
 }
+function readingPanel(s,r){
+ const material=DB.readings.filter(q=>q.window[0]<=s.h&&q.window[1]>=s.l&&(!r||q.mapContext?.includes(r.id)))
+ if(!material.length)return ''
+ return detailHeading(r?'相关史料':'这一时期的世界', '考古与文献')+material.map(q=>{
+  const [from,to]=q.time, dates='约'+span(from,to)
+  const persons=mapjoin(q.people||[],([name,a,b,period,d])=>'<p><b>'+esc(name)+'</b> · '+esc(period)+span(a,b)+'　'+esc(d)+'</p>')
+  return `<div class="readingNote"><b>${esc(q.title)}</b><small>${esc(q.place)} · ${dates}</small><p>${esc(q.text)}</p>${persons}<p class="evidenceNote">${esc(q.limit)}</p>${url(q.source[1],q.source[0])}</div>`
+ }).join('')
+}
+function recordTimeline(q,eventsForPower,s,at){
+ // Currently listed linked events already appear in the selected-year section.
+ const rows=historyRows(q,eventsForPower).filter(t=>!t.key||t.y<s.l||t.y>s.h)
+ if(!rows.length)return ''
+ const show=t=>`<div class="historyRow">${a('y/'+t.y,(t.approx?'约':'')+year(t.y),'yearJump','title="查看'+year(t.y)+'地图"')}${t.key?a(t.key,esc(t.text)+next()):'<span>'+esc(t.text)+'</span>'}</div>`
+ const fold=(part,title)=>part.length?'<details class="morePeople"><summary>'+title+' '+part.length+' 条</summary>'+mapjoin(part,show)+'</details>':''
+ const pivot=rows.filter(t=>t.y<at).length
+ const start=Math.max(0,Math.min(pivot-2,rows.length-5))
+ return detailHeading('沿革与相关事件','点年份看地图')+fold(rows.slice(0,start),'更早')+mapjoin(rows.slice(start,start+5),show)+fold(rows.slice(start+5),'更晚')
+}
 function powerFacts(r,s,ref,at,hot){
- const q=r.profile,p=r.pop,f=r.feat,details=q?listed(q):[],all=q?namesIn(q):[]
- const here=hot.filter(e=>!details.includes(e))
- const current=all.filter(p=>overlap(p,s.l,s.h)&&activeLink(q,p,s.h))
- const now=details.filter(e=>e.y>=s.l&&e.y<=s.h)
- const other=all.filter(p=>!current.includes(p)).slice(0,8)
- const nearby=details.filter(e=>!now.includes(e)).sort((a,b)=>Math.abs(a.y-at)-Math.abs(b.y-at)).slice(0,now.length?4:6).sort((a,b)=>a.y-b.y)
- const notes=r.path?year(ref)+'参考图 · 用于'+span(...geoWindows.get(ref))+'。图示面积为近似值，可能含重叠区域。':'缺少独立的疆域轮廓，仅标注代表地点。'
- const related=now.length?now:nearby
- const metric=recordMetric('globe',p?.code?'估计人口':p?p.kind:'人口',p?popText(p)+'人':'未收录',p?year(p.year):'本期','population')+
+ const q=r.profile,p=r.pop,linked=q?listed(q).filter(e=>!e.through):[],people=q?namesIn(q):[]
+ const local=hot.filter(e=>!linked.includes(e))
+ const active=people.filter(person=>overlap(person,s.l,s.h)&&activeLink(q,person,s.h))
+ const now=linked.filter(e=>e.y>=s.l&&e.y<=s.h)
+ const other=people.filter(p=>!active.includes(p))
+ const related=(q?.also||[]).map(id=>bucket.o[id.split('/')[1]]).filter(k=>k&&overlap(k,s.l,s.h))
+ const peers=q?chron.filter(e=>overlap(q,e.y,e.y)&&!linked.includes(e)&&!local.includes(e))
+  .sort((a,b)=>Math.abs(a.y-at)-Math.abs(b.y-at)).slice(0,4).sort((a,b)=>a.y-b.y):[]
+ const notes=r.path?year(ref)+'参考图 · 用于'+span(...geoWindows.get(ref))+'。图示面积为近似值，可能含重叠区域。':'缺少独立疆域轮廓，仅标注代表地点。'
+ const metric=(p?recordMetric('globe',p.kind,popText(p)+'人',year(p.year),'population'):'')+
   recordMetric('layers',r.area?'图示面积':'图示方式',r.area?areaNum(r.area)+' km²':'中心点',r.area?year(ref)+'参考图':'无轮廓','area')+
   recordMetric('book','事件',now.length,s.c?'本期收录':'本年收录','story')+
-  recordMetric('users','人物',current.length,'同期收录','personCount')
- const lead=f?f.body:q?.why
+  recordMetric('users','人物',active.length,'同期收录','personCount')
  const hero=`<div class="countryTop">
-  <div class="insetBar">${icon('palace')}<span>${esc(r.region)} · ${year(at)}${q?' · '+esc(q.role):''}</span>${btn('focusPower',icon('target')+'聚焦','learn')}${ic('share:'+s.tk+'/realm/'+r.id,'share','分享政体')}${ic('dismiss','x','返回列表')}</div>
+  <div class="insetBar">${icon('palace')}<span>${esc(r.region)} · ${year(at)}${q?' · '+esc(q.role):''}</span>${btn('focusPower',icon('target')+'聚焦','learn')}${q?bookmark(q.key):''}${ic('share:'+s.tk+'/realm/'+r.id,'share','分享政体')}${ic('dismiss','x','返回列表')}</div>
   <div class="powerTitle" style="--p:${r.col}"><h2>${esc(r.name)}${r.place?'<small>'+icon('pin')+esc(r.place[0])+'</small>':''}</h2><div>${esc(knownLife(r))}</div></div>
-  ${q?a(q.key,icon('book')+'看档案'+next(),'readPower'):btn('explain',icon('info')+'图源说明','unfiled')}
  </div>`
- const summary=q?`<div class="recordIntro">${detailHeading(f?esc(f.title):'历史地位',f?span(f.l,f.h):esc(q.role))}<p>${esc(lead)}</p>${f?'<details class="recordRead"><summary>沿革与历史地位</summary><p>'+esc(q.d)+'</p><p>'+esc(q.why)+'</p></details>':''}</div>`:''
- const geographic=!q?`<div class="recordGeo">${detailHeading('地图记录','本期 '+hot.total+' 个区域')}<div>${esc(r.en)}<b>图示面积第 ${hot.rank} 位</b></div><p>起止年与专题介绍尚未收录，图源收录年限仅表示地图资料的时间范围。</p></div>`:''
+ const summary=q?`<div class="recordIntro">${detailHeading('概况',esc(q.c))}<p>${esc(q.d)}</p>${q.record?'<p>'+esc(q.record)+'</p>':''}${detailHeading('历史作用')}<p>${esc(q.why)}</p></div>`:
+  `<div class="recordGeo">${detailHeading('地图记录',esc(r.en||r.name))}<p>图源年代仅表示收录范围，政体沿革仍待考证。</p></div>`
  return `${hero}
- <div class="datumGrid">${metric}</div>${censusDetail(p)}
- ${related.length?detailHeading(now.length?(s.c?'时段内事件':'当年事件'):'前后事件',now.length?fullTime(s.tk)+' · '+now.length+' 件':'按时间接近程度选取')+eventStrip(related.slice(0,6),!!now.length&&!s.c)+(related.length>6?'<details class="morePeople"><summary>其余 '+(related.length-6)+' 件</summary>'+eventStrip(related.slice(6),!!now.length&&!s.c)+'</details>':''):''}
- ${current.length?detailHeading('同期人物',current.length+' 人 · 生平与事迹')+peopleCards(current):''}
- ${summary}${geographic}
- ${now.length&&nearby.length?detailHeading('前后脉络','相关事件')+eventStrip(nearby):''}
- ${here.length?detailHeading('同地事件','按轮廓内地点选取')+eventStrip(here.slice(0,5)):''}
- ${other.length?detailHeading('其他时期人物')+'<div class="ties">'+other.map(p=>a(p.key,p.t,'associate')).join('')+'</div>':''}
- ${r.path?'<div id="areaSeries"></div>':''}
- <div class="refDetail">${icon('layers')}<span>${notes}</span></div><div class="refLinks">${r.path?url(chartRef,'疆域来源'):'中心点示意'}${btn('explain','读图说明','learn')}</div>`
+ <div class="datumGrid${p?' withPop':''}">${metric}</div>
+ ${now.length?detailHeading(s.c?'时段内事件':'当年事件',fullTime(s.tk)+' · '+now.length+' 件')+eventStrip(now,!s.c):''}
+ ${summary}${q?materialList(s,q)+exhibits(s,q):''}${readingPanel(s,r)}
+ ${related.length?detailHeading('关联政体与组织','同期 · 含往来与对手')+'<div class="assoc">'+mapjoin(related,k=>a(k.key,esc(k.t)+next(),'learn'))+'</div>':''}
+ ${active.length?detailHeading('同期人物',active.length+' 人')+peopleCards(active,at):''}
+ ${q?recordTimeline(q,linked,s,at):''}
+ ${other.length?detailHeading('其他时期人物',other.length+' 人')+peopleCards(other,at):''}
+ ${local.length?detailHeading('同地事件','按轮廓内地点选取')+eventStrip(local):''}
+ ${peers.length?detailHeading('同期世界','仅作年代对照')+eventStrip(peers):''}
+ ${studyYear(at)&&q?.noDirect?'<p class="scopeNote">本世纪暂缺可单独系年的关联事件。</p>':''}
+ ${compareGroups(q)}
+ ${q?detailHeading('参考资料',btn('poster:'+q.key,icon('save')+'存图','learn'))+'<div class="recordSources">'+studyLinks(q.s)+'</div>':''}
+ <div class="refDetail">${icon('layers')}<span>${q?.windowOnly?'收录区间仅限本世纪，非建国、灭亡年。':''}${notes}${p?'':'本期人口未收录。'}</span></div><div class="refLinks">${r.path?url(chartRef,'疆域来源'):'中心点示意'}${btn('explain','读图说明','learn')}</div>`
+}
+
+function compareGroups(q){
+ return mapjoin(q?.topics||[],topic=>detailHeading(esc(topic.t),'同题对读')+'<p>'+esc(topic.d)+'</p><div class="assoc">'+mapjoin(topic.see,k=>a(k,esc(bucket.o[k.split('/')[1]].t)+next(),'learn'))+'</div>')
 }
 
 
@@ -480,8 +495,6 @@ function near(y,kind='y'){
 }
 function artR(q){
  if(!q)return ''
- if(overlap(q,744,744))return thumb(q.r+8,'city')
- if(q.c==='罗马')return thumb(15,'city')
  return '<span class="city symbol">'+icon(q.r<7?q.r:'globe')+'</span>'
 }
 function verticalTimeline(items){
@@ -498,12 +511,12 @@ function milestonesIn(l,h,ev){
 }
 function jumpSheet(){
  const what=parts[0]==='index'?'按年代筛选':parts[0]==='map'?'切换地图年份':'跳转年代'
- modal(what,`<form id="jumpForm" class="jumpForm"><input id="age" maxlength="26" required placeholder="输入 744、前221 或 8世纪" aria-label="年份或世纪" enterkeyhint="go"><button class="primary">前往</button></form>
- <p id="hint" class="muted">可查公元前后的年份和世纪。公元前 1 年之后是公元 1 年。</p>
- <div class="chips">${a('bce',icon('globe')+'公元前 1000 年至前 1 年 · 十个世纪'+next(),'chip')}</div><h3>常用年份</h3><div class="chips">${[-221,220,618,744,960,1279,1492,1776,1840,1914].map(y=>a('y/'+y,year(y),'chip')).join('')}</div>
- <h3>按世纪查阅</h3><div class="centGrid">${Array.from({length:31},(_,i)=>shift(-10,i)).map(v=>a('c/'+v,century(v),'chip')).join('')}</div>`)
+ modal(what,`<form id="jumpForm" class="jumpForm"><input id="age" maxlength="26" required placeholder="输入前221、秦始皇二十六年或前3世纪" aria-label="年份或世纪" enterkeyhint="go"><button class="primary">前往</button></form>
+ <p id="hint" class="muted">公元前 3400 年至前 1 年。直接输入数字按公元前查询。</p>
+ <div class="chips">${a('c/-1','前1世纪 · 汉与罗马','chip')+a('c/-4','前4世纪 · 战国','chip')+a('bce',icon('globe')+'公元前 1000 年至前 1 年 · 十个世纪'+next(),'chip')}</div><h3>常用年份</h3><div class="chips">${[-3400,-3000,-2000,-1200,-900,-551,-221,-49,-27,-1].map(y=>a('y/'+y,year(y),'chip')).join('')}</div>
+ <h3>按世纪查阅</h3><div class="centGrid">${Array.from({length:34},(_,i)=>firstCentury+i).map(v=>a('c/'+v,century(v),'chip')).join('')}</div>`)
  $('#age').focus()
- $('#jumpForm').onsubmit=e=>{e.preventDefault();const key=parseTime($('#age').value);if(key)go(key);else $('#hint').textContent='请检查年代，例如“公元前3世纪”或“1997年”。不设公元0年。'}
+ $('#jumpForm').onsubmit=e=>{e.preventDefault();const key=parseTime($('#age').value);if(key)go(key);else $('#hint').textContent='仅支持公元前 3400 年至前 1 年，或前 34 至前 1 世纪。'}
 }
 
 
@@ -517,8 +530,8 @@ const stageOf=(t,n)=>{
  const mill=t==='bce',c=t==='c'||mill, {l,h,ps,os}=scopeFor(t,n),ev=chron.filter(q=>q.y>=l&&q.y<=h)
  const places=periods.filter(q=>overlap(q,l,h)).sort((a,b)=>a.y-b.y)
  const groups=regions.map((_,i)=>places.filter(q=>q.r===i)).filter(a=>a.length)
- const y=mill?-221:c?(centuries(lastY)===n?lastY:Math.min(new Date().getFullYear(),l+(n<0?50:49))):n
- return {mill,c,n,l,h,y,t,tk:mill?'bce':t+'/'+n,ev,places,groups,ps,os}
+ const y=mill?-221:c?(centuries(lastY)===n?lastY:Math.min(lastYear,l+(n<0?50:49))):n
+ return {mill,c,n,l,h,y,t,tk:mill?'bce':t+'/'+n,ev,places,groups,ps,os,eraNotes:materials.filter(e=>e.y<=h&&e.through>=l)}
 }
 const mapClock=({mill,c,n,l,h,y,t,tk},political)=>{
  const sub=mill?'十个世纪 · 历史事件分布':c?span(l,h):[era(n),century(centuries(n))].filter(Boolean).join('　·　')
@@ -541,6 +554,7 @@ function rail({mill,n,t,c,y}){
  const stops=[...on],before=stops.filter(q=>q<n).pop(),after=stops.find(q=>q>n)
  const tick=i=>{
   const v=to(i),event=on.has(v)
+  if(!within(v))return '<span class="beat off" aria-hidden="true"></span>'
   return linked(v,'<span>'+fy(v)+'</span><i></i>',dateVal(v,c)+(event?' · 有大事':''),'beat '+(!i?'now ':'')+(event?'recorded':''))
  }
  return `<div class="rail${n<=-1000?' sparse':''}">
@@ -568,11 +582,9 @@ function atlasRegions(s){
  return `<section class="atlasRegions">${heading(c?'各地沿革':'此时的世界','<small>点地名定位</small>','globe')}${items.join('')}</section>`
 }
 function frontEvent(q,kind='本年大事'){
- const art=q.key==='e/39'
  return `<article class="frontEvent">
- ${art?a(q.key,'<span>AI 示意画</span>','scene','aria-label="李白与杜甫相遇"'):''}
  <div class="frontTitle"><span>${kind}</span>${btn('locate:'+q.key,icon('pin')+q.c,'atPin','地图查看'+q.c)}<div>${bookmark(q.key)+ic('share:'+q.key,'share','分享该事件')}</div></div>
- <h2>${a(q.key,art?'李白与杜甫，初逢洛阳':q.t)}</h2><p>${q.d} ${a(q.key,'详情与意义'+next(),'learn')}</p>
+ <h2>${a(q.key,q.t)}</h2><p>${q.d} ${a(q.key,'详情与意义'+next(),'learn')}</p>
  </article>`
 }
 function overview(s){
@@ -589,14 +601,15 @@ function overview(s){
  const other=near(n,s.t)
  const onboard=atlasRegions(s)
  const middle=ev.length?peeps+onboard+entities+notes+other:notes+onboard+peeps+entities+other
- return (bce&&c?centuryDigest(s):'')+eventBlock+(bce&&!c&&!ev.length?onboard+peeps+entities+notes:middle)+(bce&&!c?centuryDigest(s):'')
+ return readingPanel(s)+(bce&&c?centuryDigest(s):'')+eventBlock+(bce&&!c&&!ev.length?onboard+peeps+entities+notes:middle)+(bce&&!c?centuryDigest(s):'')
 }
 function atlasPart(s,mode,facet=''){
  if(mode==='start')return overview(s)
  const {ev,n,tk,c,l,h,ps,os}=s
+ if(mode==='events'&&studyYear(l)&&!s.mill)return studyBrowse(s)
  if(mode==='events'){
   const options=regions.map((r,i)=>ev.some(q=>q.r===i)?'<option value="'+i+'">'+(h<0?regionalLabel(i):r)+'</option>':'').join('')
-  return heading(s.mill?'千年大事':c?'世纪大事':'本年大事',ev.length&&c?'<select id="regionFilter" aria-label="按地区筛选事件"><option value="">全部地区</option>'+areaOptions(s)+options+'</select>':a('events','事件索引'+next(),'learn'),'book')+(ev.length?'<div class="atlasNews">'+mapjoin(ev,e=>`<div data-r="${e.r}">${chartRow(e,null,c?"":"sameYear")}${a(e.key,e.d,'newsNote')}</div>`)+'</div>':empty('暂无事件专条')+onlineButton(fullTime(tk)))+(s.mill?'':milestonesIn(l,h,ev)+near(n,s.t))
+  return heading(s.mill?'前千年大事':c?'世纪大事':'本年大事',ev.length&&c?'<select id="regionFilter" aria-label="按地区筛选事件"><option value="">全部地区</option>'+areaOptions(s)+options+'</select>':a('events','事件索引'+next(),'learn'),'book')+(ev.length?'<div class="atlasNews">'+mapjoin(ev,e=>`<div data-r="${e.r}">${chartRow(e,null,c?"":"sameYear")}${a(e.key,e.d,'newsNote')}</div>`)+'</div>':empty('暂无事件专条')+readingPanel(s))+(s.mill?'':milestonesIn(l,h,ev)+near(n,s.t))
  }
  const people=mode==='people',arr=people?ps:os,k=people?'p':'o'
  const sel=arr.filter(q=>matchesField(q,facet)),spots=sel.map(q=>scopeSpot(q,s)),onMap=spots.filter(Boolean).length
@@ -632,6 +645,78 @@ function mapView(y,political){return timeView('y',y,!!(political&&GEO[y]))}
 
 
 
+// A dated event has a year. A material or object has an interval of attribution.
+function studyEntry(s){
+ if(s.mill||!studyYear(s.l))return ''
+ const approx=s.ev.filter(e=>e.approx).length, n=centuries(s.l)
+ return (s.c?trailBar(s):parallelYears(s))+'<div class="studyEntry">'+(s.c?a('c/'+(n===-1?-4:-1),n===-1?'前4世纪 · 变法与合纵':'前1世纪 · 汉与罗马','ageTab'):a('c/'+n+'/events','世纪纪事','ageTab'))+btn('switch:events','纪年 '+(s.ev.length-approx)+'　约年 '+approx+next(),'learn')+'</div>'
+}
+function materialList(s,host){
+ const records=host?listed(host).filter(e=>e.through):s.eraNotes
+ if(!records.length)return ''
+ return '<details class="materials"><summary>分期材料 · '+records.length+'　<small>不计入单年事件</small></summary>'+mapjoin(records,q=>a(q.key,'<span>'+esc(q.t)+'<small>'+stampOf(q)+' · '+esc(q.c)+'</small></span>'+next()))+'</details>'
+}
+function exhibits(s,host){
+ const items=(DB.collection||[]).filter(o=>o.l<=s.h&&o.h>=s.l&&(!host||o.links.includes(host.key)))
+ if(!items.length)return ''
+ return '<section class="exhibits">'+detailHeading('同期实物',items.length+' 件 · 点图细看')+'<div>'+mapjoin(items,o=>btn('object:'+o.id,'<img loading="lazy" alt="" src="assets/objects/'+o.id+'.jpg"><b>'+esc(o.name)+'</b><small>'+esc(o.region)+' · '+esc(o.media)+'</small>','artifact'))+'</div></section>'
+}
+function showObject(id){
+ const o=DB.collection.find(o=>String(o.id)===id)
+ if(!o)return
+ modal(o.name,'<div class="objectCard"><img src="assets/objects/'+o.id+'.jpg" alt="'+esc(o.name)+'"><h3>'+esc(o.region)+'　·　'+esc(o.media)+'</h3><p>'+esc(o.text)+'</p><p class="muted">馆藏断代　'+esc(o.date)+'<br>实物仅作同期对读，无法据此确定具体制作年份。</p>'+followed(o.links.map(recordByKey))+'<div class="external">'+url(o.url,'克利夫兰艺术博物馆 · '+o.number+' · CC0')+'</div></div>')
+}
+function studyBrowse(s){
+ const by=(k)=>[...new Set(s.ev.map(e=>e[k]).filter(x=>x!==undefined&&x!==''))].sort((a,b)=>s.ev.filter(e=>e[k]===b).length-s.ev.filter(e=>e[k]===a).length)
+ const options=(k,f)=>mapjoin(by(k),v=>'<option value="'+esc(v)+'">'+esc(f(v))+' · '+s.ev.filter(e=>e[k]===v).length+'</option>')
+ const decades=s.c?'<div class="decade">'+['全部',...Array.from({length:10},(_,i)=>String(-s.l-i*10))].map((v,i)=>'<button data-period="'+(i-1)+'" aria-pressed="'+(!i)+'" title="'+(i?span(s.l+10*(i-1),s.l+10*i-1):'整个世纪')+'">'+v+'</button>').join('')+'</div>':''
+ return (s.c?trailBar(s):'')+'<section class="studyFilter">'+decades+'<div class="filterFields"><select id="whereStudy" aria-label="地区"><option value="">全部地区</option>'+options('r',regionalLabel)+'</select><select id="topicStudy" aria-label="主题"><option value="">全部主题</option>'+options('theme',x=>x)+'</select><button id="resetStudy">重置</button></div><div class="filterStats" aria-live="polite"></div></section><div id="studyFeed"></div>'+parallelYears(s)+materialList(s)+exhibits(s)+(!s.c?near(s.n,s.t):'')
+}
+function wireStudy(s,onFilter,initial){
+ let decade=initial?.decade??-1,track=initial?.track??-1
+ const where=$('#whereStudy'),topic=$('#topicStudy'),feed=$('#studyFeed')
+ if(initial){where.value=initial.area||'';topic.value=initial.theme||''}
+ function update(){
+  const area=where.value,theme=topic.value
+  const routeInfo=DB.trails[track]
+  const test=e=>(!routeInfo||routeInfo.items.includes(e.key))&&(decade<0||Math.floor((e.y-s.l)/10)===decade)&&(!area||e.r===+area)&&(!theme||e.theme===theme)
+  const list=(routeInfo?routeInfo.items.map(recordByKey):s.ev).filter(test),approx=list.filter(q=>q.approx).length,periods=list.filter(q=>q.through).length
+  for(let b of $$('.decade button'))b.setAttribute('aria-pressed',String(+b.dataset.period===decade))
+  $('.filterStats').textContent=(decade<0?fullTime(s.tk):span(s.l+decade*10,s.l+decade*10+9))+'　·　纪年 '+(list.length-approx-periods)+'　约年 '+approx+(periods?'　分期 '+periods:'')
+  let previous=0
+  for(const b of $$('.trailBar a'))b.classList.toggle('chosen',b.hash.endsWith('/'+track))
+  feed.innerHTML=(routeInfo?'<section class="focusText"><b>'+esc(routeInfo.title)+'</b><p>'+esc(routeInfo.intro)+'</p></section>':'')+mapjoin(list,e=>{
+   let label=!e.through&&previous!==e.y&&s.c?a('y/'+e.y+'/events','<b>'+year(e.y)+'</b> '+esc(era(e.y))+next(),'studyDate'):''
+   previous=e.through?0:e.y
+   return label+'<article data-row="'+e.key+'">'+btn('locate:'+e.key,icon('pin'),'pointAction','定位'+e.c)+a(e.key,'<b>'+(e.through?'<em>'+stampOf(e)+'</em>':e.approx?'<em>约</em>':'')+esc(e.t)+'</b><small>'+esc([e.c,e.theme,e.who.slice(0,3).join('、')].filter(Boolean).join(' · '))+'</small><p>'+esc(e.d)+'</p>')+'</article>'
+  })||empty('没有符合条件的事件','可重置筛选，或查看下方分期材料。')
+  onFilter(test,list[0],{area,theme,decade,track})
+ }
+ where.onchange=topic.onchange=update
+ for(const el of $$('.decade button'))el.onclick=()=>{decade=+el.dataset.period;update()}
+ $('#resetStudy').onclick=()=>{where.value=topic.value='';decade=-1;track=-1;update()}
+ update()
+}
+function trailBar(s){
+ const links=DB.trails.map((t,i)=>t.c===s.n?a(s.tk+'/events/'+i,esc(t.short),'','title="'+esc(t.title)+'"'):'').join('')
+ return links?'<div class="trailBar">'+links+'</div>':''
+}
+function relatedTrails(q){
+ return mapjoin(q.trail||[],i=>{
+  const tr=DB.trails[i]
+  return article(esc(tr.title),'<p>'+esc(tr.intro)+'</p><div class="tl">'+mapjoin(tr.items.map(recordByKey),r=>a(r.key,'<time>'+stampOf(r)+'</time><span>'+esc(r.t)+'</span>'+next(),q===r?'here':''))+'</div>',a('c/'+tr.c+'/events/'+i,'分布'+next(),'learn'))
+ })
+}
+function parallelYears(s){
+ if(s.c||!studyYear(s.y))return ''
+ const columns=DB.clockRows[s.y],links=columns?'zhou4':'han'+(s.y<=-87?6:s.y<=-74?7:s.y<=-49?8:s.y<=-33?9:s.y<=-7?10:11)
+ const cell=columns?'<div class="yearPairs">'+mapjoin(columns,([name,term,key])=>a('y/'+s.y+'/realm/'+recordByKey(key).geoId,'<b>'+name+'</b>'+term))+'</div>':''
+ const desc=columns?'按《六国年表》所列各国在位年次对读。与后世考订的魏、齐等国年代有出入。点国名看疆域。':'按《汉书》本纪排列。年号按史书纪年对应，古历年首与今天的元旦不同。'
+ const source=sources[links]?.[0]
+ return '<details class="parallelYears"><summary>'+esc(era(s.y))+'<small>'+(columns?'周与七国纪年':'本纪出处')+'</small></summary>'+cell+'<p>'+desc+'</p>'+(source?url(source[1],source[0]):'')+'</details>'
+}
+
+
 const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s·•、‘’“”《》,，.。]/g,'')
 const cnDigits='零一二三四五六七八九'
 function numeral(s){
@@ -643,27 +728,38 @@ function numeral(s){
  for(let k of s){if('十百千'.includes(k)){val+=(next||1)*({十:10,百:100,千:1000}[k]);next=0}else next=cnDigits.indexOf(k)}
  return val+next
 }
-const dateAliases={'天宝四载':745,'天宝四年':745,'天平十七年':745,'天宝三载':744,'天宝三年':744,'天宝元年':742,'乾隆四十一年':1776,'道光二十年':1840,'贞元十六年':800,'民国三年':1914,'天宝十四载':755}
-function parseTime(s){
- let word=norm(s)
- if(/^(?:(?:公元)?前1000年?[~至到—–-](?:公元)?前?[01]年?|公元前一千年间|公元前千年)$/.test(word))return 'bce'
- if(Object.hasOwn(dateAliases,word))return 'y/'+dateAliases[word]
- const k=word.includes('世纪')?'c':'y'
- let a=word.replace(/−|–/g,'-').match(/^(?:公元|ad)?(前|-|bc|bce)?第?([0-9一二三四五六七八九十百千零两〇]+)(?:年|世纪)?(bc|bce)?$/)
- if(!a)return ''
- let n=numeral(a[2])*(a[1]||a[3]?-1:1)
- return (k==='c'?validC(n):inRange(n))?k+'/'+n:''
+const dateAliases={'秦始皇二十六年':-221,'始皇二十六年':-221}
+const hanAlias=s=>s.replaceAll('漢','汉').replaceAll('鳳','凤').replaceAll('後','后').replaceAll('節','节').replaceAll('黃','黄').replaceAll('龍','龙').replaceAll('壽','寿').replaceAll('寧','宁').replaceAll('陽','阳').replaceAll('鴻','鸿').replaceAll('綏','绥').replaceAll('鳳','凤')
+for(const [y,label] of Object.entries(DB.eras)){
+ for(const t of [label,hanAlias(label)])for(const p of (+y<=-301?['','东周','東周']:['','西汉','汉']))dateAliases[p+t]=Number(y)
 }
-const locationAliases={'长安':'西安','洛阳':'洛邑 神都','开封':'汴梁 汴京','平城京':'奈良','平安京':'京都','大都':'北京','建康':'南京','应天府':'南京','临安':'杭州','江户':'东京','伊斯坦布尔':'君士坦丁堡','长安城':'西安'}
-const similar={丝绸之路:'丝路',丝路:'丝绸之路',南北战争:'美国内战',拜占庭:'东罗马',苏东坡:'苏轼',汉高祖:'刘邦',安史之乱:'安禄山'}
-const placeItems=locations.map(([y,end,t,x,z],i)=>({key:'l/'+i,k:'l',y,end,t,x,z,d:'地图地名',alias:locationAliases[t]||''}))
-for(const row of [...periods,...events])if(!placeItems.some(q=>q.t===row.c))placeItems.push({key:'l/'+placeItems.length,k:'l',t:row.c,x:row.x,z:row.z,y:row.y,end:row.end||row.y,d:'地图地名',alias:locationAliases[row.c]||''})
-bucket.l=placeItems
-const allEntries=[...people,...orgs,...chron,...periods,...placeItems]
+const outOfVolume=s=>/^(?:公元(?!前)|ad|ce)第?[一二三四五六七八九十百千〇零0-9]|^\d+(?:ad|ce)$/.test(norm(s))
+function parseTime(s){
+ const word=norm(s).replace(/[−–]/g,'-')
+ if(/^(?:(?:公元)?前1000年?[~至到—-](?:公元)?前1年?|公元前一千年间|公元前千年)$/.test(word))return 'bce'
+ if(Object.hasOwn(dateAliases,word))return 'y/'+dateAliases[word]
+ if(outOfVolume(word))return ''
+ const a=word.match(/^(?:公元前|前|-|bce?)?第?([0-9一二三四五六七八九十百千零两〇]+)(年|世纪)?(?:bce?)?$/)
+ if(!a)return ''
+ const n=-numeral(a[1])
+ return a[2]==='世纪'?(validC(n)?'c/'+n:''):(inRange(n)?'y/'+n:'')
+}
+const invalidTime=s=>zeroDate(s)||outOfVolume(s)||/^(?:(?:公元)?前|-|bce?)?第?\d+(?:年|世纪)?(?:bce?)?$/.test(norm(s))&&!parseTime(s)
+const locationAliases={'长安':'西安','洛阳':'洛邑','长安城':'西安'}
+const similar={丝绸之路:'丝路',丝路:'丝绸之路',汉高祖:'刘邦'}
+const placeItems=locations.map(([y,end,t,x,z],i)=>({key:'l/'+DB.placeKeys[t],k:'l',y,end,t,x,z,d:'地图地名',alias:locationAliases[t]||''}))
+for(const row of [...periods,...events])if(!placeItems.some(q=>q.t===row.c))placeItems.push({key:'l/'+DB.placeKeys[row.c],k:'l',t:row.c,x:row.x,z:row.z,y:row.y,end:row.end||row.y,d:'地图地名',alias:locationAliases[row.c]||''})
+bucket.l=indexById(placeItems)
+// Validate saved links only once place records also have stable keys.
+try{
+ const v=JSON.parse(localStorage.getItem(idKey)||'[]')
+ saved=Array.isArray(v)?[...new Set(v.filter(canSave))]:[]
+}catch{storage=false}
+const allEntries=[...people,...orgs,...chron,...materials,...periods,...placeItems]
 for(let q of allEntries){
  q.matchTitle=norm(q.t)
  q.aliasList=(q.alias||'').split(' ').filter(Boolean).map(norm)
- q.hay=norm([q.t,q.c,q.role,q.alias,q.d,q.why,regions[q.r],q.note,q.reading?.title,q.reading?.body?.join(" "),q.fields?.join(' '),...(q.who||[]),...(q.milestones||[]).map(t=>t[1])].join(' '))
+ q.hay=norm([q.t,q.c,q.role,q.alias,q.d,q.why,regions[q.r],q.note,q.theme,q.reading?.title,q.reading?.body?.join(" "),q.fields?.join(' '),...(q.who||[]),...(q.milestones||[]).map(t=>t[1])].join(' '))
 }
 function relevance(q,w){
  if(q.matchTitle===w)return 100
@@ -676,7 +772,7 @@ function relevance(q,w){
 }
 const zeroDate=s=>/^(?:公元)?(?:前|-)?第?[0〇零]+(?:年|世纪)?$/.test(norm(s))
 function lookup(s){
- if(zeroDate(s))return {tk:'',pure:'',results:[]}
+ if(invalidTime(s))return {tk:'',pure:'',results:[]}
  let pure=parseTime(s),tk=pure,text=s.trim()
  if(pure)text=''
  else {
@@ -689,7 +785,7 @@ function lookup(s){
  const tokens=text.split(/[\s,，/、]+/).map(norm).filter(Boolean)
  const results=[]
  for(let q of allEntries){
-  if(tk&&(q.k==='l'&&!text||!overlap({...q,end:q.k==='e'?q.y:q.end},l,h)))continue
+  if(tk&&(q.k==='l'&&!text||!overlap({...q,end:q.k==='e'?q.through||q.y:q.end},l,h)))continue
   let rank=tokens.length?Math.min(...tokens.map(w=>Math.max(relevance(q,w),Object.hasOwn(similar,w)?relevance(q,similar[w])-12:0))):({e:95,p:80,o:65,r:50,l:40})[q.k]
   if(tokens.length>1)rank=Math.max(rank,relevance(q,norm(text)))
   if(rank>0&&(tokens.length||tk))results.push({q,rank})
@@ -699,7 +795,7 @@ function lookup(s){
 }
 const qKey=text=>'q/'+encodeURIComponent(text)
 const termFor=s=>{try{return decodeURIComponent(s||'').slice(0,60)}catch{return ''}}
-const onlineButton=s=>btn('online',icon('globe')+'查公开资料','outline','用维基百科查阅“'+s+'”')
+const onlineButton=s=>a('about',icon('book')+'查阅收录说明','outline')
 function resultRow(q){
  return a(q.key,tag(category[q.k])+`<span><b>${q.t}</b><small>${q.k==='l'?'查看地点与相关条目':meta(q)+(q.k==='e'?'':' · '+yearsOf(q))}</small></span>`+next(),'result')
 }
@@ -708,6 +804,10 @@ function timeResult(k){
 }
 function suggest(){
  let s=kw.value.trim(),opts=lookup(s)
+ if(invalidTime(s)){
+  quick.innerHTML=empty('仅收录公元前 3400 年至前 1 年','直接输入 221 即可查询公元前 221 年。')+timeResult('y/-3400')+timeResult('y/-1')
+  quick.hidden=false;return
+ }
  if(parts[0]==='index'){
   const candidates=directoryItems.filter(q=>!s||relevance(q,norm(s))>0)
   $('#directoryRows').innerHTML=dirResults(candidates.filter(p=>p.k==='p'),candidates.filter(p=>p.k==='o'),s)
@@ -715,8 +815,7 @@ function suggest(){
   quick.innerHTML=btn('onlyList',icon('users')+'在当前名录查看 '+candidates.length+' 项','allResults')+timeResult(opts.tk)+mapjoin(opts.results.slice(0,3),resultRow)+a(qKey(s),'全站搜索“'+esc(s)+'”','allResults')
   quick.hidden=false;return
  }
- if(zeroDate(s)){quick.innerHTML=empty('公元纪年没有 0 年或 0 世纪','公元前 1 年之后是公元 1 年。')+timeResult('y/-1')+timeResult('y/1');quick.hidden=false;return}
- if(!s)quick.innerHTML=`<div class="suggestions"><h3>查年代</h3><div class="chips">${a('bce','公元前千年','chip')}${[-221,744,1492,1840].map(y=>a('y/'+y,year(y),'chip')).join('')}${a('c/8','8世纪','chip')}</div><h3>查人物、事件或组织</h3><div class="chips">${['李白','安史之乱','罗马帝国','英国皇家学会','中国同盟会'].map(q=>a(qKey(q),q,'chip')).join('')}</div></div>`
+ if(!s)quick.innerHTML=`<div class="suggestions"><h3>查年代</h3><div class="chips">${a('bce','公元前千年','chip')}${[-3400,-900,-221,-1].map(y=>a('y/'+y,year(y),'chip')).join('')}${a('c/-3','前3世纪','chip')}</div><h3>查人物、事件或组织</h3><div class="chips">${['秦始皇','孔子','西周','罗马共和国','亚历山大'].map(q=>a(qKey(q),q,'chip')).join('')}</div></div>`
  else quick.innerHTML=timeResult(opts.tk)+mapjoin((activeAtlas?.findPower(s)||[]).slice(0,2),r=>a(r.link,tag('地图')+'<span><b>'+esc(r.name)+'</b><small>'+esc(r.place?.[0]||r.region)+' · '+geoArea(r.area)+'</small></span>'+next(),'result'))+mapjoin(opts.results.slice(0,5),resultRow)+a(qKey(s),opts.results.length?'查看所有结果（'+opts.results.length+'）':'站内暂无专条，查看其他查阅方式','allResults')
  quick.hidden=false
 }
@@ -724,28 +823,11 @@ function searchView(term,type){
  const {tk,results}=lookup(term),ks=['e','p','o','r','l'].filter(k=>results.some(q=>q.k===k))
  let list=ks.includes(type)?results.filter(q=>q.k===type):results
  const tabs=ks.length?'<div class="chips">'+['all',...ks].map(k=>a(qKey(term)+'/'+k,k==='all'?'全部':category[k],(k===(type||'all')?'active ':'')+'chip')).join('')+'</div>':''
- const no=empty('站内暂未找到相符条目','可试用简短的名称、古今地名或年份。搜索“755 安史之乱”可以限定时间。')
+ const no=empty('站内暂未找到相符条目','可试用简短的名称、古今地名或年份。搜索“前221 秦朝”可以限定时间。')
  return '<div class="reading">'+backLink(timeKey,'返回地图')+'<div class="pageHead"><h1>搜索“'+esc(term)+'”</h1></div>'+tabs+article('站内结果 <em>'+list.length+'</em>',timeResult(tk)+(list.length?agg(list,30,resultRow):no)) +onlinePanel(term)+'</div>'
 }
 function onlinePanel(term){
- return article('查阅更多资料',small('可按需从中文维基百科读取“'+esc(term)+'”的公开词条。仅在点击后发送查询词，网络与词条覆盖情况会影响结果。')+'<div class="chips">'+onlineButton(term)+'</div>','','globe')
-}
-let fetchToken=0
-async function online(term){
- const id=++fetchToken
- const u='https://zh.wikipedia.org/w/index.php?search='+encodeURIComponent(term)
- const fallback=`<div class="external">${url(u,'在维基百科检索')}${url('https://baike.baidu.com/search/word?word='+encodeURIComponent(term),'在百度百科检索')}</div>`
- modal('公开资料 · '+term,small('正在查询中文维基百科…')+fallback)
- let controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000)
- try{
- const params=new URLSearchParams({action:'query',origin:'*',format:'json',formatversion:'2',generator:'search',gsrsearch:term,gsrlimit:'5',prop:'extracts|info',exintro:'1',explaintext:'1',exchars:'430',exlimit:'5',inprop:'url',converttitles:'1',variant:'zh-cn'})
- let res=await fetch('https://zh.wikipedia.org/w/api.php?'+params,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
- const pages=(await res.json()).query?.pages||[]
- if(!pages.length)throw Error('empty')
- if(id!==fetchToken||!sheet.open)return
- body.innerHTML=small('中文维基百科的在线摘要，未经本站审订。原文及编辑历史见各条目。')+mapjoin(pages.sort((a,b)=>a.index-b.index),p=>`<div class="excerpt"><h3>${esc(p.title)}</h3><p>${esc(p.extract||'')}</p>${url('https://zh.wikipedia.org/?curid='+Number(p.pageid),'阅读全文与出处')}</div>`)+url('https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans','CC BY-SA 4.0')
- }catch{if(id===fetchToken&&sheet.open)body.innerHTML=small('当前网络或资料库未返回摘要，可打开下列网站继续查找。')+fallback}
- finally{clearTimeout(timer)}
+ return article('延伸阅读',url('https://zh.wikipedia.org/w/index.php?search='+encodeURIComponent(term),'站外检索 · '+term),'','globe')
 }
 let directoryItems=[],directoryTime=''
 function directory(type='p',k,v){
@@ -779,57 +861,65 @@ function eventIndex(){
 
 
 function about(){
- return `<div class="reading">${backLink('y/744','首页')}<h1>关于全无敌世界史</h1>
- ${article('怎么查',`<p>输入年份、世纪或名字，例如“前221”“公元前3世纪”“755 安史之乱”“李白”“唐朝”“中国同盟会”。时间轴的小圆点表示该年或世纪有事件专条。点击地图左上角的年份跳转。拖动地图、滚轮或双指缩放。点地图标签查阅当地资料，点地名或定位图标聚焦地图。点时间轴上的前后跳转键可跳到有事件的年份或世纪。世纪地图中，带数字的标记汇总相邻事件，点开可查看具体地点。搜索框支持快捷键 /。</p><p>本站收录 ${events.length} 条事件、${periods.length} 段地区手记、${people.length} 位人物和 ${orgs.length} 个组织与政权。公元前1000年至前1年有17个地区的连续分期，公元1年至1914年有7个地区。约年用作定位，人物可能仅知在位期或活动期。地区分界按阅读需要划分，各地变化往往延续数十年。早期地图中的欧洲、非洲、美洲栏目分别侧重爱琴海、埃及和中美洲，其他年代可单独查阅已收录的事件与人物，或选择在线查询。资料整理于 2026 年 12 月 14 日。</p>`)}
- ${article('时间与解释','<p>公元前 1 年后是公元 1 年。8 世纪为 701—800 年，公元前 3 世纪为前 300—前 201 年。数字仅统计本站收录。人物按生卒年、在位期或见载时段与选定年代的交集计入，含首尾两年。国家类包括王室、诸侯国和城邦。地图切到人物或组织后，数字按代表地点或相关事件地点汇总，不能据此推断人物行踪或政权边界。同期世界列出时间上相邻或并存的条目，不表示彼此有因果关系。古代生卒与政权更替有时存在异说。人物肖像表现其代表形象，与所选年份年龄无关。</p><p>地区手记按代表地点分段，标题旁的范围是阅读分期。事件中标注的历史意义与人物地位是编者解读。相关材料和延伸阅读在各条目下方。</p>')}
- ${article('政体与人口','<p>桌面悬停在轮廓或标签上可预览，手机直接点按。点“有专条”只列出已整理历史档案的政体。切换“人口”同步更换标签和排序。政体详情的事件、人物只数与其有明确关联的站内记录，按地点选出的事件另列。</p><p>疆域参考年、政权年代和人口记录年各自标明。户籍、普查和学术估算的统计范围有别。古代数值只在注明的历史时期内作参照，未收录与零值含义不同。近现代资料采用'+url('https://data.worldbank.org/indicator/SP.POP.TOTL','世界银行年中人口估计')+'，按统计经济体逐一对应，序列截至2024年。</p>')}
- ${article('地图与图像','<p>底图使用现代海岸、水系和地形作为参照。放大后按需载入 Natural Earth 1:10m 地形晕渲和矢量水系，古代地貌可能不同。疆域层使用 UC Merced GIS 中心整理的 Aligned Cliopatria v1.2，覆盖前3400年至2024年的508个参考年份。各年可沿用同一参考图。政体数包括地图中的历史区域与补充的中心点，和名录里的组织专条分开统计。地图形状已简化，名称经过中文标注和时段校订。地图留白表示未绘制。地点为近似位置。画面、肖像与建筑为 AI 艺术想象，不能用于史料考据。</p><div class="external">'+url('https://www.metmuseum.org/toah/chronology/','大都会艺术博物馆 · 艺术史年表')+url('https://www.naturalearthdata.com/','Natural Earth · 公共领域数据')+url(chartRef,'Erin Mutch · UC Merced GIS Center · Aligned Cliopatria v1.2')+url(chartBy,'Bennett 等 · Cliopatria 及数据方法')+url('https://creativecommons.org/licenses/by/4.0/','疆域数据 · CC BY 4.0')+url('./LICENSES/OFL.txt','题字 Ma Shan Zheng · SIL OFL 1.1')+'</div>')}
- ${article('收藏与公开资料','<p>收藏只存在当前设备的浏览器内。本站默认使用随网页提供的静态资料。主动点“查公开资料”才会将该查询发送到中文维基百科。在线摘要和站内编写的条目分开展示，详细出处可循链接查阅。</p>')}</div>`
+ return `<div class="reading">${backLink('c/-1','首页')}<h1>关于全时空世界地图</h1>
+ ${article('公元前 1 世纪 · 汉与罗马','<div class="chips">'+a('c/-1','整个世纪','chip')+a('y/-44/realm/1170','前44 · 罗马共和国','chip')+a('y/-60/realm/482','前60 · 西汉','chip')+a('y/-31/realm/1057','前31 · 埃及','chip')+'</div><p>本世纪覆盖前100年到前1年，资料以汉朝和罗马为多。缺少单年证据的地区单列背景，约年条目不作为确切纪年。可搜“河平三年”或“前26”。点年份查当年，切世纪看百年名录。世纪视图的疆域只代表顶部显示的参考年份。国家、政治联盟、城邦群及考古文化分开标识。</p><p>“本世纪收录”表示可查时段。人物按生卒、在位或有据的活动期收录。地点可为所涉事件、都城或代表性区域，不能推出逐年行踪。图源沿用时遇到有据的政权更替，会单独切换或停止绘制。没有可靠轮廓时仅标点。</p><p>罗马内战期间将各派范围合并展示，前30年埃及标作易手当年的托勒密范围。前29年至前28年并入罗马。前27年切换到帝国条目。地名与人名的外文索引用 Wikidata 辅助消歧，史实依据列在各条末尾。</p>')}
+ ${article('公元前 4 世纪 · 战国与地中海','<div class="chips">'+a('c/-4','整个世纪','chip')+a('y/-356/realm/1071','前356 · 秦国','chip')+a('y/-338/events','前338 · 各地纪事','chip')+'</div><p>前400年至前301年。打开年份页即可对读周王室和战国七国的纪年。专题按时间列出变法、合纵连横和马其顿东征。继业者管区使用原图所标的控制分区，不代表这些地区当时都是独立国家。</p><p>两个世纪均把分期材料与单年纪事分开。实物图来自克利夫兰艺术博物馆开放馆藏，点图查看断代和出处。分期材料的上下限往往是本站检索区间，并非起止日期。</p>')}
+ ${article('公元前 3400 年至前 1 年','<p>点击左上角年份可切换年份或世纪。搜索“221”或“前221”都能到达公元前 221 年。还可搜索“前3世纪”“孔子”“西汉”或“前221 秦朝”。</p><p>点击地图色块、标签或政体列表可在原处阅读资料。手机在下方资料区上下滑动，地图可双指缩放。收藏仅保存在当前浏览器。</p>')}
+ ${article('怎样理解年代','<p>本卷共有 34 个世纪。公元前 3 世纪为前 300 年至前 201 年。世纪视图按代表年份绘图，各栏统计整个世纪内的收录。约年记录和考古分期不能当作确切的单年事件。延续到卷外的人物与政体只列卷内经历。</p><p>本卷收录 '+chron.length+' 条事件、'+materials.length+' 条分期材料、'+people.length+' 位人物、'+orgs.length+' 个组织或政体，另有 '+DB.readings.length+' 条早期史料。没有记录的地方仍待补充。同一时代或同地出现不表示直接参与。</p>')}
+ ${article('地图与史料','<p>历史疆域取自 Aligned Cliopatria v1.2，使用 '+atlasYears.length+' 张公元前分期图。参考图可供连续年份使用，图示面积为近似值。菱形只标代表地点，留白表示本图未绘制。人口仅在有相应证据时列出。底图用现代地形、海岸和水系作地理参照。</p><div class="external">'+url('https://www.naturalearthdata.com/','Natural Earth · 地形与水系')+url(chartRef,'UC Merced · Aligned Cliopatria v1.2')+url(chartBy,'Bennett 等 · 数据和方法')+url('https://creativecommons.org/licenses/by/4.0/','疆域数据 · CC BY 4.0')+url('./LICENSES/OFL.txt','题字 Ma Shan Zheng · SIL OFL 1.1')+'</div>')}
+ </div>`
 }
 function listed(q){
- return q.k==='p'?chron.filter(e=>e.who.includes(q.t)):q.k==='o'?q.events.map(i=>events[i]).sort((a,b)=>a.y-b.y):q.k==='r'?chron.filter(e=>e.r===q.r&&overlap(q,e.y,e.y)):chron.filter(e=>[e.c,e.t,e.d].join('').includes(q.t))
+ return q.k==='p'?(q.eventKeys||[]).map(recordByKey):q.k==='o'?q.events.map(i=>events[i]).sort((a,b)=>a.y-b.y):q.k==='r'?chron.filter(e=>e.r===q.r&&overlap(q,e.y,e.y)):chron.filter(e=>[e.c,e.t,e.d].join('').includes(q.t))
 }
-function entity(q){
- const p=q.k==='p',l=listed(q),ctxt=chron.filter(e=>overlap(q,e.y,q.end||new Date().getFullYear())&&!l.includes(e)), org=p?orgs.filter(o=>o.who.includes(q.t)):[], related=p?[]:namesIn(q)
+function historyRows(q,l){
+ const p=q.k==='p'
  const bio=[...q.milestones.filter(([y,text])=>!l.some(e=>e.y===y&&(e.t.includes(text)||text.includes(e.t)))).map(([y,text])=>({y,text})),...l.map(e=>({y:e.y,text:e.t,key:e.key,approx:e.approx}))]
  if(!q.period&&!bio.some(n=>n.y===q.y))bio.push({y:q.y,text:p?'出生':'收录阶段开始'})
- if(!q.period&&q.end&&!bio.some(n=>n.y===q.end))bio.push({y:q.end,text:p?'逝世':'收录阶段结束'})
+ if(!q.continues&&!q.period&&q.end&&!bio.some(n=>n.y===q.end))bio.push({y:q.end,text:p?'逝世':'收录阶段结束'})
  if(q.period?.startsWith('在位')){
   for(const [y,text] of [[q.y,'在位纪年开始'],[q.end,'在位纪年结束']])if(y&&!bio.some(e=>e.y===y))bio.push({y,text,approx:q.period.includes('约')})
  }
  if(!bio.length&&q.period?.includes('见'))bio.push({y:q.y,text:'见于相关记载',approx:q.period.includes('约')})
  bio.sort((a,b)=>a.y-b.y)
+ return bio
+}
+function entity(q){
+ const p=q.k==='p',l=listed(q).filter(e=>!e.through),ctxt=chron.filter(e=>overlap(q,e.y,q.end||lastYear)&&!l.includes(e)), org=p?orgs.filter(o=>o.who.includes(q.t)):(q.also||[]).map(t=>bucket.o[t.split('/')[1]]), related=p?[]:namesIn(q)
+ const bio=historyRows(q,l)
  const [,,k,v]=indexKey.split('/'),scope=scopeFor(k,v),s=scope.tk&&overlap(q,scope.l,scope.h)?stageOf(k,+v):null
  const currentSpot=s&&scopeSpot(q,s),spot=currentSpot||q.spot,tk=currentSpot?s.tk:spot?'c/'+centuries(spot.from):''
  const category=indexKey.split('/')[1],tab=matchesField(q,category)?category:q.k
- const locate=spot?a(tk+'/'+tab+'/'+q.key,icon('pin')+fullTime(tk)+' · '+(spot.source?'事件地点':'代表地点')+' '+spot.c,'outline spotLink'):''
- const page=`<section class="profile block"><div class="profileTop">${avatar(q)}<div><span class="typeLabel">${meta(q)}</span><h1>${q.t}</h1><span class="years">${yearsOf(q)}</span></div></div>${fieldLinks(q)}${locate}<p class="lead">${q.d}</p>${q.record?small(q.record):""}<div class="meaning"><h3>${p?'历史地位':'历史作用'}</h3><p>${q.why}</p></div></section>`
+ const studyAt=[lastY,s?.y,spot?.from,-400,-100].find(y=>studyYear(y)&&overlap(q,y,y)&&(!s||(s.l<=y&&s.h>=y)))
+ const focusYear=q.layer&&studyAt?studyAt:null
+ const locate=focusYear?a('y/'+focusYear+'/realm/'+q.geoId,icon('pin')+full(focusYear)+' · 查看政体与区域','outline spotLink'):spot?a(tk+'/'+tab+'/'+q.key,icon('pin')+fullTime(tk)+' · '+(spot.source?'事件地点':'代表地点')+' '+spot.c,'outline spotLink'):''
+ const page=`<section class="profile block"><div class="profileTop">${avatar(q)}<div><span class="typeLabel">${meta(q)}</span><h1>${q.t}</h1><span class="years">${yearsOf(q)}</span></div></div>${q.dateCaveat?small(esc(q.dateCaveat)):''}${fieldLinks(q)}${locate}${q.noDirect?small('本世纪暂缺可单独系年的关联事件。'):''}<p class="lead">${q.d}</p>${q.record?small(q.record):""}<div class="meaning"><h3>${p?'历史地位':'历史作用'}</h3><p>${q.why}</p></div></section>`
  const side=(org.length?article('相关组织与政权',mapjoin(org,n=>whoRow(n,true)),'','institute'):'')+(related.length?article('相关人物',mapjoin(related,n=>whoRow(n,true)),'','users'):'')+
  (ctxt.length?article('同期世界',small('同期发生，未必直接相关。')+mapjoin([...ctxt].sort((a,b)=>Number(!!b.parallel?.includes(q.t))-Number(!!a.parallel?.includes(q.t))).slice(0,4).sort((a,b)=>a.y-b.y),e=>entryRow(e)),'','globe'):'')+
- article('按时空地图','<div class="chips">'+[...new Set([q.y,...q.milestones.map(e=>e[0]),...l.map(e=>e.y),q.end].filter(Boolean))].sort((a,b)=>a-b).map(y=>a('y/'+y,year(y),'chip')).join('')+'</div>')
- return detailFrame(q,page+countryRecord(q)+article(p?'生平与相关事件':'沿革与相关事件',verticalTimeline(bio)||small('本条按时期收录，暂无单独系年的事件。'),'','clock')+sourcesHTML(q.s),side)
+ article('按时空地图','<div class="chips">'+[...new Set([q.y,...q.milestones.map(e=>e[0]),...l.map(e=>e.y),q.continues?null:q.end].filter(Boolean))].sort((a,b)=>a-b).map(y=>a('y/'+y,year(y),'chip')).join('')+'</div>')
+ return detailFrame(q,page+materialList({},q)+mapjoin(q.topics||[],topic=>article(topic.t,small('同题对读')+'<p>'+esc(topic.d)+'</p><div class="chips">'+mapjoin(topic.see,k=>a(k,esc(bucket.o[k.split('/')[1]].t),'chip'))+'</div>'))+article(p?'生平与相关事件':'沿革与相关事件',verticalTimeline(bio)||small('本条按时期收录，暂无单独系年的事件。'),'','clock')+sourcesHTML(q.s),side)
 }
 function detailFrame(q,main,side){
  let entity='po'.includes(q.k)
  return `<div class="crumb">${backLink(entity?indexKey:timeKey,entity?'人物与组织':'时空地图')}${rightTools(q.key,true)}</div><div class="columns"><div>${main}</div><aside>${side}</aside></div>`
 }
 function eventPage(q){
- const org=orgs.filter(o=>listed(o).includes(q)),ps=namesIn(q),peers=(q.parallel||[]).map(person).filter(Boolean)
+ const org=hostsOf(q),ps=namesIn(q),peers=(q.parallel||[]).map(person).filter(Boolean)
  let context=q.span?.map(i=>events[i])||[],ix=chron.indexOf(q)
- if(context.length<2)context=chron.slice(Math.max(0,ix-2),ix+3)
- const bg=q.key==='e/39'?'<div class="detailPic"><small>AI 示意画</small></div>':''
- const main=`<section class="block story">${bg}<div class="typeLabel">${a('y/'+q.y,(q.approx?'约':'')+full(q.y)+next(),'link')} <span>${regions[q.r]}　·　${q.c}</span></div>
+ if(q.through&&context.length<2)context=materials.filter(e=>e.r===q.r&&e.y<=q.through&&e.through>=q.y).slice(0,8)
+ else if(context.length<2)context=chron.slice(Math.max(0,ix-2),ix+3)
+ const main=`<section class="block story"><div class="typeLabel">${a('y/'+q.y,(q.through?stampOf(q):(q.approx?'约':'')+full(q.y))+next(),'link')} <span>${regions[q.r]}　·　${q.c}</span></div>
  <h1>${q.t}</h1><p class="lead">${q.d}</p>
  ${q.note?small(q.note):''}<div class="meaning"><h3>历史意义</h3><p>${q.why}</p></div>
  ${q.reading?'<div class="deepRead"><h3>'+q.reading.title+'</h3>'+mapjoin(q.reading.body,text=>'<p>'+text+'</p>')+'</div>':''}
- ${q.key==='e/39'?btn('trail',icon('map')+'查看李杜行迹','outline'):''}</section>`
+ </section>`
  const topic=q.span?'前后脉络':'临近年代的事件'
  const rel=article(topic,'<div class="tl">'+mapjoin(context,e=>a(e.key,'<time>'+stampOf(e)+'</time><span>'+e.t+'</span>'+next(),q===e?'here':''))+'</div>','','clock')
- const sync=chron.filter(p=>p!==q&&q.y===p.y&&!context.includes(p))
+ const sync=q.through?[]:chron.filter(p=>p!==q&&q.y===p.y&&!context.includes(p))
  const aside=(sync.length?article(q.approx||sync.some(p=>p.approx)?'同一年代的线索':'同年其他事件',mapjoin(sync,e=>entryRow(e)),'','globe'):'')+(ps.length?article('相关人物',mapjoin(ps,p=>whoRow(p,true)),'','users'):'')+(org.length?article('相关组织与政权',mapjoin(org,o=>whoRow(o,true)),'','institute'):'')+
  (peers.length?article('同一时代的人',small('记载时段相交，未必参与这件事。')+mapjoin(peers,p=>whoRow(p,true)),'','globe'):'')+
- article('回到这段历史',a('y/'+q.y,icon('calendar')+(q.approx?'约':'')+full(q.y)+next(),'menuRow')+a('c/'+centuries(q.y),icon('clock')+century(centuries(q.y))+next(),'menuRow')+a('map/'+q.y+'/0/'+q.key,icon('map')+'查看'+q.c+next(),'menuRow'))
- return detailFrame(q,main+rel+sourcesHTML(q.s),aside)
+ article('回到这段历史',a('y/'+q.y,icon('calendar')+(q.through?stampOf(q):(q.approx?'约':'')+full(q.y))+next(),'menuRow')+a('c/'+centuries(q.y),icon('clock')+century(centuries(q.y))+next(),'menuRow')+a('map/'+q.y+'/0/'+q.key,icon('map')+'查看'+q.c+next(),'menuRow'))
+ return detailFrame(q,main+relatedTrails(q)+rel+sourcesHTML(q.s),aside)
 }
 function periodPage(q,y){
  const is=q.k==='r',when=is?(overlap(q,y,y)?y:q.y):q.y, ev=listed(q)
@@ -841,7 +931,7 @@ function periodPage(q,y){
  const ons=orgs.filter(o=>o.c===regions[q.r]&&overlap(o,l,h))
  const local=is?persons.filter(p=>p.spot?.r===q.r&&p.spot.from<=h&&p.spot.to>=l&&overlap(p,Math.max(l,p.spot.from),Math.min(h,p.spot.to))):[]
  const label=limit?fullTime(scope.tk)+' · ':''
- return detailFrame(q,`<section class="block story">${is?'<div class="typeLabel">'+regions[q.r]+' · '+q.c+'</div>':''}<h1>${q.t}</h1>${is?small('地区阅读分期　'+span(q.y,q.end))+'<p class="lead">'+q.d+'</p>':small('地图参照地点　'+Math.abs(q.x)+'° '+(q.x>=0?'E':'W')+'　'+Math.abs(q.z)+'° '+(q.z>=0?'N':'S'))}${a('map/'+when+'/0/'+q.key,icon('map')+'地图定位','outline')}</section>`+(ev.length?article('相关事件',mapjoin(ev,e=>entryRow(e))):onlinePanel(q.t))+(is?sourcesHTML(q.s):''),article('地区与年代',a('y/'+when,full(when)+next(),'menuRow')+mapjoin(rel,q=>entryRow(q)))+(ons.length?article(label+'相关政权与组织',mapjoin(ons,o=>whoRow(o,true))):'')+(local.length?article(label+'相关人物',mapjoin(local,p=>whoRow(p,true))):''))
+ return detailFrame(q,`<section class="block story">${is?'<div class="typeLabel">'+regions[q.r]+' · '+q.c+'</div>':''}<h1>${q.t}</h1>${is?small('地区阅读分期　'+yearsOf(q))+'<p class="lead">'+q.d+'</p>':small('地图参照地点　'+Math.abs(q.x)+'° '+(q.x>=0?'E':'W')+'　'+Math.abs(q.z)+'° '+(q.z>=0?'N':'S'))}${a('map/'+when+'/0/'+q.key,icon('map')+'地图定位','outline')}</section>`+(ev.length?article('相关事件',mapjoin(ev,e=>entryRow(e))):onlinePanel(q.t))+(is?sourcesHTML(q.s):''),article('地区与年代',a('y/'+when,full(when)+next(),'menuRow')+mapjoin(rel,q=>entryRow(q)))+(ons.length?article(label+'相关政权与组织',mapjoin(ons,o=>whoRow(o,true))):'')+(local.length?article(label+'相关人物',mapjoin(local,p=>whoRow(p,true))):''))
 }
 function showSaved(){
  const rows=saved.map(key=>{
@@ -852,11 +942,6 @@ function showSaved(){
  }).filter(Boolean)
  return '<div class="reading">'+backLink(timeKey,'时空地图')+'<div class="pageHead"><h1>我的收藏</h1>'+small('仅保存在此浏览器')+'</div><section class="block">'+(rows.length?mapjoin(rows,([key,t,s])=>'<div class="saveRow">'+a(key,'<b>'+t+'</b><small>'+s+'</small>')+bookmark(key)+'</div>'):empty('还没有收藏','点年份或详情页的书签，就能从这里继续读。'))+'</section></div>'
 }
-function trail(){
- const stops=[['742','长安','李白奉诏入京，供奉翰林。','e/37'],['744','洛阳','初会地点取洛阳说，另有陈留一说。','e/39'],['744','梁宋','入秋，李白、杜甫和高适同游梁宋。','l/8'],['745','鲁郡','两位诗人在齐鲁再次相聚。','e/40']]
- modal('李杜行迹',small('起点长安为李白独行。地点按先后排列。')+verticalTimeline(stops.map(([y,t,s,key])=>({y,text:t+'　'+s,key})))+small('梁宋为区域名称，地图取近似位置。'))
-}
-
 
 
 // Project real geographic detail at the current scale. Tile indices run NW to SE.
@@ -955,13 +1040,13 @@ const shadeColors=['#edac55','#42c0a6','#ee8467','#92acec','#b5d879','#e09966','
 const projections=[[0,7,345],[112,34,76],[81,19,83],[46,32,72],[14,48,78],[18,4,98],[-92,12,125]]
 const oceanNames=[['太  平  洋',-143,-13],['大 西 洋',-21,-15],['印 度 洋',78,-24],['太 平 洋',157,9],['北 大 西 洋',-37,34],['南 海',114,14],['地 中 海',17.7,34.4],['阿 拉 伯 海',63,12],['孟 加 拉 湾',89,11],['红 海',38,19],['北 冰 洋',62,77]]
 const lands=[['北 美 洲',-109,49],['南 美 洲',-59,-13],['非 洲',15,3],['亚 洲',87,59],['欧 洲',27,58],['大 洋 洲',135,-25]]
-const shortNames={'法兰克·墨洛温王朝':'法兰克王国','福斯塔特与尼罗河':'尼罗河流域','盛唐·玄宗朝':'盛唐','法兰克·加洛林王朝':'加洛林王朝'}
+const shortNames={}
 // Drag the dates themselves. The map and browser history change only on release.
 function bindAtlasRuler(line,s){
  if(!line)return ()=>{}
  const ctl=new AbortController(),listen=(node,type,fn,opts={})=>node.addEventListener(type,fn,{...opts,signal:ctl.signal})
- const mill=s.mill,current=mill?0:seq(s.n),first=mill?0:seq(s.c?-10000:-999999)
- const today=new Date().getFullYear(),last=mill?9:seq(s.c?centuries(today):today)
+ const mill=s.mill,current=mill?0:seq(s.n),first=mill?0:seq(s.c?firstCentury:firstYear)
+ const last=mill?9:seq(s.c?lastCentury:lastYear)
  const anchors=[...line.children],eventsHere=new Set(chron.map(q=>s.c?centuries(q.y):q.y))
  let drag=null,wheelStop=0,suppress=0
  const limit=v=>Math.max(first,Math.min(last,v))
@@ -1076,6 +1161,7 @@ function mountMap(s,political,initial,restored,previous){
  const roster=()=>part==='people'||part==='orgs'
  const get=k=>{if(located.has(k))return located.get(k);let [b,i]=(k||'').split('/'),q=bucket[b]?.[+i];return q&&Number.isFinite(q.x)?q:null}
  let active=s.ev[0]||s.places[0]
+ let refine=null,studyFilters=restored?.studyFilters
  let facet=restored?.facet||'',subset='',clusters=new Map()
  let selection=restored?.sel??initial,part=restored?.part||'powers'
  const relief=reliefCache||(reliefCache=new Image())
@@ -1131,6 +1217,7 @@ function loadPanel(){
   if(roster())refreshRoster()
   if(restored?.power!=null){selectPower(restored.power,restored.x==null);if(restored.hidden)detail.hidden=true}
   if(restored?.sel&&located.has(restored.sel)&&detail.hidden&&!restored.hidden)rosterClick(restored.sel,restored.x==null)
+  if(restored?.openSections&&power)detail.querySelectorAll('details').forEach((el,i)=>el.open=!!restored.openSections[i])
   if(restored?.scroll)panel.scrollTop=restored.scroll
   draw()
  }).catch(e=>{
@@ -1144,7 +1231,7 @@ function refreshRoster(){
  const chapter=$('#chapter')
  chapter.innerHTML=atlasPart(s,part,facet)
  const note=$('#chapter .scopeNote')
- if(note)note.innerHTML='收录 '+shown.length+(part==='people'?' 人':' 个组织')+'　·　'+icon('pin')+' 已定位 '+shown.filter(q=>located.has(q.key)).length+'　·　代表地点'
+ if(note)note.innerHTML='收录 '+shown.length+(part==='people'?' 人':studyYear(s.l)?' 条（含政体与区域）':' 个组织')+'　·　'+icon('pin')+' 已定位 '+shown.filter(q=>located.has(q.key)).length+'　·　代表地点'
  for(const link of $$('#chapter .rosterRow>a')){
   const q=located.get(link.hash.slice(1))
   if(q&&!link.nextElementSibling)link.insertAdjacentHTML('afterend',btn('entryPin:'+q.key,icon('pin'),'rowPin','定位'+q.t+' · '+q.c))
@@ -1171,18 +1258,18 @@ function clearPower(){
  $$('.powerRow.picked').forEach(b=>b.classList.remove('picked'))
 }
 function selectPower(id,move=true){
- const r=powers.find(row=>row.id===+id)
+ const r=powers.find(row=>row.id===+id)||powers.find(row=>row.profile?.geoId===+id)
  if(!r)return
+ id=r.id
  if(move&&part!=='powers'){facet='';setMode('powers')}
  if(!power)listScroll=panel.scrollTop
  clearPower();selection='';power=r;layers.powers=true;syncControls()
  ctx.save();ctx.resetTransform()
  const hot=r.path?s.ev.filter(e=>ctx.isPointInPath(r.path,e.x,-e.z,'evenodd')):[]
  ctx.restore()
- hot.rank=powers.indexOf(r)+1;hot.total=powers.filter(z=>z.path).length
+ hot.total=powers.filter(z=>z.path).length
  detail.innerHTML=powerFacts(r,s,ref,at,hot);detail.hidden=false
  $('#powerList [data-act="power:'+id+'"]')?.classList.add('picked')
- if(r.path)showTrend(r,ref,$('#areaSeries'))
  panel.scrollTop=0
  if(expanded&&!move){
   // The detail sheet floats over the full map. Keep the canvas geometry intact.
@@ -1399,7 +1486,7 @@ function draw(){
   if(match)match.list.push(q);else items.push({x,y,kind,list:[q]})
  }
  const eDots=[],pDots=[],groups=[]
- if(layers.events)for(const q of s.ev)if(!subset||regionMatch(subset,q.r))plot(q,'event',eDots)
+ if(layers.events)for(const q of (part==='events'&&studyFilters?.track>=0?[...s.ev,...s.eraNotes]:s.ev))if((!subset||regionMatch(subset,q.r))&&(!refine||refine(q)))plot(q,'event',eDots)
  if(layers.people)for(const q of s.ps)if(located.has(q.key)&&(part!=='people'||matchesField(q,facet)))plot(located.get(q.key),'person',pDots)
  if(part==='orgs'&&layers.powers)for(const q of s.os)if(located.has(q.key)&&matchesField(q,facet))plot(located.get(q.key),'org',groups)
  const dots=[...eDots,...pDots,...groups]
@@ -1567,7 +1654,7 @@ function setMode(next,restoreRegion=''){
  if(!roster())facet=''
  indexKey='index/'+(facet||(part==='orgs'?'o':'p'))+'/'+s.tk
  $('#nav a:last-child').setAttribute('href','#'+indexKey)
- subset='';active=s.ev[0]||s.places[0]
+ refine=null;subset='';active=s.ev[0]||s.places[0]
  selection=''
  for(let b of $$('.panelTabs button')){
   const on=b.dataset.act==='switch:'+part
@@ -1576,7 +1663,8 @@ function setMode(next,restoreRegion=''){
  if(roster())refreshRoster()
  else $('#chapter').innerHTML=part==='powers'?powersHTML():atlasPart(s,part,facet)
  const select=$('#regionFilter')
- if(select){
+ if($('#studyFeed'))wireStudy(s,(test,first,state)=>{studyFilters=state;refine=test;active=first;selection='';detail.hidden=true;panel.scrollTop=0;draw()},studyFilters)
+ else if(select){
   select.onchange=()=>{
    subset=select.value
    active=(subset===''?s.ev[0]:s.ev.find(q=>regionMatch(subset,q.r)))||s.places[0]
@@ -1600,7 +1688,7 @@ function rosterClick(k,move=true,group=false){
  const title=list.length>1?sites.size+' 处 · '+list.length+(q.k==='p'?' 位人物':' 个组织'):q.c
  const links=mapjoin([...sites],([city,arr])=>'<div class="rosterGroup">'+(list.length>1?'<b>'+city+'</b>':'')+arr.map(r=>a(r.key,r.t+next(),'learn')).join('')+'</div>')
  detail.innerHTML='<div class="insetBar">'+icon('pin')+'<b>'+title+'</b>'+ic('dismiss','x','收起地点')+'</div>'+links+
- (list.length===1?'<p>'+yearsOf(q)+' · '+q.role+'</p><p>'+q.d+'</p>':'')+
+ (list.length===1?'<p>'+yearsOf(q)+' · '+roleAt(q,at)+'</p><p>'+q.d+'</p>':'')+
  '<div class="scopeNote">'+(list.length===1&&q.source?'相关事件地点 · '+q.source:'按代表地点归组，位置为示意。')+'</div>'
  detail.hidden=false;panel.scrollTop=0
  if(expanded)setExpand(false)
@@ -1613,7 +1701,7 @@ function locate(k,move=true){
  const title=name(q),cluster=clusters.get(k)||[],same=rows.filter(item=>name(item)===title&&item.key!==k&&item.k!=='l'&&!cluster.includes(item))
  highlightZone(-1)
  selection=k;menu.hidden=true
- const category=q.k==='e'?stampOf(q)+' · '+regions[q.r]:q.k==='r'?span(q.y,q.end):'地点'
+ const category=q.k==='e'?stampOf(q)+' · '+regions[q.r]:q.k==='r'?yearsOf(q):'地点'
  const key=q.key+(q.k==='r'&&!s.c?'/'+s.y:'')
  const inRegion=q.k==='r'?[...located.values()].filter(i=>i.r===q.r&&overlap(i,Math.max(q.y,s.l),Math.min(q.end,s.h))):[]
  const nearby=inRegion.length?'<div class="adjacent">'+['p','o'].map(k=>{
@@ -1622,6 +1710,8 @@ function locate(k,move=true){
  }).join('')+'</div>':''
  detail.innerHTML=`<div class="insetBar">${icon('pin')}<b>${title}</b>${category}${ic('dismiss','x','收起地点')}</div>
  ${q.k!=='l'?'<h3>'+a(key,q.t+next())+'</h3><p>'+q.d+'</p>':a(key,'查看地点资料'+next(),'learn')}
+ ${q.note?'<p class="scopeNote">'+esc(q.note)+'</p>':''}
+ ${q.k==='e'?'<div class="assoc">'+mapjoin(hostsOf(q),o=>a(o.layer&&studyYear(q.y)?'y/'+q.y+'/realm/'+o.geoId:o.key,esc(o.t)+next(),'learn'))+mapjoin(namesIn(q),p=>a(p.key,esc(p.t)+next(),'learn'))+'</div>':''}
  ${q.why?'<p><b>历史意义　</b>'+q.why+'</p>':''}
  ${cluster.length?'<div class="adjacent">附近事件　'+cluster.map(r=>a(r.key,stampOf(r)+' '+r.t+next(),'learn')).join('')+'</div>':''}
  ${same.length?'<div class="adjacent">'+same.map(r=>a(r.key,(r.k==='e'?stampOf(r):'')+r.t+next(),'learn')).join('')+'</div>':''}
@@ -1688,6 +1778,7 @@ function keyClick(e){
   if(v==='orgs')layers.powers=true
   setMode(v);if(reset)world()
  }
+ if(op==='object')showObject(v)
  if(op==='facet'){facet=v;setMode(part);world()}
  if(op==='dismiss'){const previous=power?listScroll:0;clearPower();detail.hidden=true;selection='';panel.scrollTop=previous;draw()}
 }
@@ -1717,7 +1808,7 @@ activeAtlas={
  findPower:q=>{
   const text=norm(q);return text?powers.filter(r=>norm(r.name).includes(text)||r.en&&norm(r.en).includes(text)||r.place&&norm(r.place[0]).includes(text)).sort((a,b)=>Number(norm(b.name)===text)-Number(norm(a.name)===text)).slice(0,4).map(r=>({...r,link:s.tk+'/realm/'+r.id})):[]},
  home:()=>{setExpand(false);layers.powers=true;setMode('powers');world()},
- state:()=>!ready&&restored?{...restored}:({zone,part,popMode,profileOnly,mini:collapsed,layers:{...layers},power:power?.id,facet,sel:selection,x:cx,z:cy,zoom:sc/base,dragged,expanded,labels,scroll:panel.scrollTop,region:$('#regionFilter')?.value,hidden:detail.hidden}),
+ state:()=>!ready&&restored?{...restored}:({zone,part,studyFilters,popMode,profileOnly,mini:collapsed,layers:{...layers},power:power?.id,facet,sel:selection,x:cx,z:cy,zoom:sc/base,dragged,expanded,labels,scroll:panel.scrollTop,openSections:power?[...detail.querySelectorAll('details')].map(el=>el.open):null,region:$('#regionFilter')?.value,hidden:detail.hidden}),
  escape:()=>{if(!hint.hidden)hoverInfo(null,0,0);else if(!menu.hidden)menu.hidden=true;else if(expanded&&power&&!detail.hidden){clearPower();detail.hidden=true;draw()}else if(expanded)setExpand(false);else if(!detail.hidden){clearPower();selection="";detail.hidden=true;draw()}}
 }
 stopMap=()=>{unbindRuler();fleet.onclick=null;fleet.innerHTML='';alive=false;clearTimeout(detailTimer);observer.disconnect();relief.onload=relief.onerror=terrain.onload=terrain.onerror=null;cancelAnimationFrame(fr);scheduled<0?clearTimeout(-scheduled):cancelAnimationFrame(scheduled)}
@@ -1726,20 +1817,24 @@ stopMap=()=>{unbindRuler();fleet.onclick=null;fleet.innerHTML='';alive=false;cle
 
 
 function parseRoute(){
- let k=location.hash.slice(1)||'y/744'
+ let k=location.hash.slice(1)||'c/-1'
  if(/^(-?\d+)(,|$)/.test(k)){const [y,p,f]=k.split(',');k=p==='1'?'map/'+y+'/1':/^[er]\d+$/.test(f)?f[0]+'/'+f.slice(1):'y/'+y}
  const [mode,n]=k.split('/')
  if(mode==='bce')return k
- if(mode==='index'&&Object.hasOwn(fields,n))return k
+ if(mode==='index'){
+  const scope=k.split('/').slice(2).join('/')
+  if(scope&&!allowedTime(scope))return 'outside'
+  if(Object.hasOwn(fields,n))return k
+ }
  if(['saved','about','events'].includes(mode)||mode==='q'&&n||mode==='index'&&['all','o','p','inst','group','state'].includes(n))return k
- if(!/^-?\d+$/.test(n||''))return 'y/744'
+ if(!/^-?\d+$/.test(n||''))return 'outside'
  if((mode==='y'||mode==='map')&&inRange(+n)||mode==='c'&&validC(+n)||Object.hasOwn(bucket,mode)&&bucket[mode][+n])return k
- return 'y/744'
+ return 'outside'
 }
-function titleFor(k,n){return bucket[k]?.[n]?.t||({bce:'公元前1000年至前1年',y:full(n),c:century(n),index:'人物与组织',map:'历史地图',saved:'我的收藏',q:'搜索',about:'资料与说明',events:'事件索引'})[k]}
+function titleFor(k,n){return bucket[k]?.[n]?.t||({outside:'超出收录范围',bce:'公元前1000年至前1年',y:full(n),c:century(n),index:'人物与组织',map:'历史地图',saved:'我的收藏',q:'搜索',about:'资料与说明',events:'事件索引'})[k]}
 function searchHint(){
  const w=kw.clientWidth,dir=parts[0]==='index'
- kw.placeholder=dir?(w<134?'搜名录':'筛选名录或搜索全站'):w<128?'全站搜索':w<197?'搜年份、人物、事件':w<269?'搜年代、人物、地点或组织':'搜年份、世纪、地点、事件、人物或组织'
+ kw.placeholder=dir?(w<134?'搜名录':'筛选名录或搜索全站'):w<128?'全站搜索':w<197?'搜前221、人物':w<269?'搜公元前年份、人物或组织':'搜年份、世纪、地点、事件、人物或组织'
 }
 function render(restore){
  const previous=activeAtlas?.state();activeAtlas=null
@@ -1763,14 +1858,14 @@ function render(restore){
  $('#tools').innerHTML=a('saved',icon('bookmark',k==='saved')+'<span>我的收藏</span>','plain','aria-label="我的收藏"')+a('about',icon('info'),'ico','aria-label="资料与使用说明"')
  let q=bucket[k]?.[n];kw.value=k==='q'?termFor(v):k==='index'?(restore?.filter||''):''
  searchHint()
- D.title=titleFor(k,n)+' · 全无敌世界史'
+ D.title=titleFor(k,n)+' · 全时空世界地图'
  switch(k){
   case'bce':case'y':case'c':{
    const number=k==='bce'?-10:n,facet=k==='bce'?v:b
-   const part=facet==='p'||Object.hasOwn(topics.p,facet)?'people':facet==='o'||Object.hasOwn(topics.o,facet)?'orgs':''
+   const part=facet==='events'?'events':facet==='p'||Object.hasOwn(topics.p,facet)?'people':facet==='o'||Object.hasOwn(topics.o,facet)?'orgs':''
    const key=parts.slice(k==='bce'?2:3).join('/'),sel=/^[po]\/\d+$/.test(key)?key:''
    const province=facet==='realm'&&/^\d+$/.test(k==='bce'?b:m)?Number(k==='bce'?b:m):null
-   const state=restore?.atlas||(province!=null?{part:'powers',power:province}:part?{part,facet,sel}:null)
+   const state=restore?.atlas||(province!=null?{part:'powers',power:province}:part?{part,facet,sel,studyFilters:part==='events'&&DB.trails[+m]?.c===n?{track:+m}:null}:null)
    view.innerHTML=timeView(k,number)
    mountMap(stageOf(k,number),false,'',state,k==='bce'?null:previous);break
   }
@@ -1785,6 +1880,7 @@ function render(restore){
   case'l':case'r':view.innerHTML=periodPage(q,+b);break
   case'q':view.innerHTML=searchView(termFor(v),b);break
   case'saved':view.innerHTML=showSaved();break
+  case'outside':view.innerHTML='<div class="reading"><h1>此链接不在本卷收录范围内</h1><p>本卷从公元前 3400 年至前 1 年。请选择年代，或回到地图查找条目。</p><div class="chips">'+btn('jump','选择年代','primary')+a('y/-221','回到地图','outline')+'</div></div>';break
   case'about':view.innerHTML=about();break
  }
 }
@@ -1795,10 +1891,9 @@ function remember(){
 function closeAll(){
  quick.hidden=true;kw.blur()
  if(sheet.open)sheet.close()
- fetchToken++
 }
 function navigate(restore){
- closeAll();if(restore){depth=restore.depth||0;timeKey=restore.timeKey||'y/744';lastY=restore.lastY||744;indexKey=restore.indexKey||'index/p'}
+ closeAll();if(restore){depth=restore.depth||0;timeKey=allowedTime(restore.timeKey||'')?restore.timeKey:'y/-221';lastY=inRange(restore.lastY)?restore.lastY:-221;indexKey=restore.indexKey||'index/p'}
  render(restore)
  if(restore?.filter&&parts[0]==='index'){suggest();quick.hidden=true}
  if(restore?.more)$$('details.more').forEach((el,i)=>el.open=!!restore.more[i])
@@ -1848,22 +1943,19 @@ async function share(kind){
  try{await navigator.clipboard.writeText(u);toast(['127.0.0.1','localhost'].includes(location.hostname)?'已复制本机链接，仅本机可用':'已复制当前页链接')}
  catch{modal('分享当前页','<input readonly id="copyBox" class="copyBox" value="'+esc(u)+'">'+small('长按或选中复制链接。'));$('#copyBox').select()}
 }
-async function poster(){
- const [mode,id]=parts,k=mode==="map"?"y":mode,n=+id, q=k==='y'?chron.find(o=>o.y===n):bucket[k]?.[n]
- const name=k==='y'?full(n):q?.t||'全无敌世界史'
+async function poster(target){
+ const [mode,id]=target?target.split('/'):parts,k=mode==="map"?"y":mode,n=+id, q=k==='y'?chron.find(o=>o.y===n):bucket[k]?.[n]
+ const name=k==='y'?full(n):q?.t||'全时空世界地图'
  modal('保存历史卡片',small('正在准备图片…'))
  try{
- const hero=new Image();hero.src='assets/luoyang.webp'
- if(q===events[39])await hero.decode()
  await D.fonts.ready
  const can=D.createElement('canvas');can.width=1080;can.height=1440;const g=can.getContext('2d')
  const txt=(s,y,z,c='#152e2b',font='serif')=>{g.font=z+'px '+font;g.fillStyle=c;g.fillText(s,72,y,936)}
  const para=(s,y,z)=>{g.font=z+'px serif';let buf='';for(const ch of s){if(g.measureText(buf+ch).width>925){txt(buf,y,z);y+=z*1.53;buf=''}buf+=ch}txt(buf,y,z);return y}
  g.fillStyle='#f8f4e8';g.fillRect(0,0,1080,1440)
- g.fillStyle='#113d37';g.fillRect(0,0,1080,164);txt('全无敌世界史',113,66,'#ffeaca','Ink,serif')
+ g.fillStyle='#113d37';g.fillRect(0,0,1080,164);txt('全时空世界地图',113,66,'#ffeaca','Ink,serif')
  txt(name,302,78)
  let y=380
- if(q===events[39]){g.drawImage(hero,0,348,1080,400);y=795}
  const head=k==='y'?((q?.approx?'约年 · ':'')+(q?.t||'当年暂无事件专条')):q.k==='e'?stampOf(q)+' · '+q.c:q.k==='l'?'地点索引':yearsOf(q)
  txt(head,y,40,'#94431f')
  let b=para(q?.d||'以下为所处时期的地区概况。',y+76,37)
@@ -1871,9 +1963,9 @@ async function poster(){
  if(k==='y'&&b<880)for(let p of periods.filter(r=>overlap(r,n,n)).slice(0,6))txt('时期概况　'+regions[p.r]+' · '+p.t,b+=68,32)
  else if(q?.milestones)for(let [date,s]of q.milestones.slice(0,3))txt(year(date)+'　'+s,b+=72,33)
  if(q?.note)txt(q.note,1295,25)
- txt('林浅的世界史　·　'+(q===events[39]?'AI 示意画　·　':'')+'参阅 '+(sources[q?.s?.[0]]?.[0]?.[0]||'站内年代索引'),1375,26,'#475d56')
+ txt('参阅 '+(sources[q?.s?.[0]]?.[0]?.[0]||'站内年代索引'),1375,26,'#475d56')
  const data=can.toDataURL('image/jpeg',.91)
- if(sheet.open)body.innerHTML=`<img class="poster" src="${data}" alt="${name}"><a download="全无敌世界史-${name}.jpg" href="${data}" class="primary">保存图片</a>　手机也可长按保存`
+ if(sheet.open)body.innerHTML=`<img class="poster" src="${data}" alt="${name}"><a download="全时空世界史-${name}.jpg" href="${data}" class="primary">保存图片</a>　手机也可长按保存`
  }catch{body.innerHTML=small('当前浏览器无法生成图片。')+btn('share','复制链接','primary')}
 }
 D.addEventListener('click',e=>{
@@ -1892,14 +1984,12 @@ D.addEventListener('click',e=>{
  case'open':go(val);break
  case'onlyList':quick.hidden=true;kw.blur();window.scrollTo(0,0);break
  case'limit':case'jump':jumpSheet();break
- case'close':sheet.close();fetchToken++;break
+ case'close':sheet.close();break
  case'back':if(depth>0)history.back();else go(val);break
  case'mark':toggle(val);break
  case'share':share(val);break
- case'trail':trail();break
  case'refine':kw.focus();kw.select();suggest();break
- case'poster':poster();break
- case'online':{let [k,v]=parts;online(k==='q'?termFor(v):k==='c'?century(+v):k==='y'||k==='map'?year(+v):bucket[k]?.[+v]?.t);break}
+ case'poster':poster(val);break
  }
 })
 $('#find button').innerHTML=icon('search');$('.dhead button').innerHTML=icon('x')
@@ -1910,7 +2000,7 @@ $('#find').onsubmit=e=>{
  e.preventDefault()
  let s=kw.value.trim()
  if(parts[0]==='index'&&!s){quick.hidden=true;kw.blur();return}
- if(!s||zeroDate(s)){kw.focus();suggest();return}
+ if(!s||invalidTime(s)){kw.focus();suggest();return}
  const {pure,results,tk}=lookup(s)
  let q=results[0]
  const unique=!results[1]||relevance(q,norm(s))>relevance(results[1],norm(s))
